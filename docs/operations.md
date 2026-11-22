@@ -10,7 +10,7 @@ npm run setup
 npm run dev
 ```
 
-Setup preserves current D1 records and applies pending SQL migrations. It creates `LOCAL_RUNNER_TOKEN` and `SETTINGS_ENCRYPTION_KEY` in ignored `.dev.vars`. Dev starts Vite on 5173, the local Worker on 8787, and the Node API worker. Keep the process running while using queued generation. `npm run runner` runs only the API worker. Restart it after editing runner source.
+Setup preserves current D1 records and applies pending SQL migrations. It creates `LOCAL_RUNNER_TOKEN` and `SETTINGS_ENCRYPTION_KEY` in ignored `.dev.vars`. Dev starts Vite on 5173 and the local Worker on 8787. `npm run runner` starts the local job runner separately. Restart it after editing runner source.
 
 ## API settings
 

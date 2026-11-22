@@ -48,7 +48,7 @@ Opening **Review & link** creates an unreviewed evidence form. It does not appro
 - API keys are encrypted with AES-GCM before being stored in local D1. The encryption key is generated into ignored `.dev.vars` as `SETTINGS_ENCRYPTION_KEY`. Public settings return only a configured/not-configured flag. Plaintext API keys are not put in job snapshots, frontend responses, source files, logs, or JSON workspace exports.
 - The Node API worker obtains credentials through a runner-token-protected backend endpoint. It processes queued work sequentially and sends heartbeats while working. A provider request is bounded to nine minutes; stale work is marked failed after fifteen minutes without a heartbeat when the worker next checks the queue.
 - Configuration is read when a job starts. Running jobs keep the configuration already read; queued jobs use the then-current settings. Retry uses the original product/evidence/task snapshot and the current API configuration.
-- `npm run dev` runs the UI, Worker API, and Node API worker. `npm run runner` starts only the API worker. Restart it after changing runner source code.
+- `npm run dev` runs the UI and Worker API. `npm run runner` starts the local job runner separately. Restart it after changing runner source code.
 - Export schema version 2 includes products/evidence/posts, jobs, and sessions. It excludes API settings/keys and image bytes. Back up local Wrangler state and `.dev.vars` separately to preserve images and encrypted settings. There is no restore/import UI yet.
 
 ## Development source map
