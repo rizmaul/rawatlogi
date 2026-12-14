@@ -35,5 +35,5 @@ run("api", "node_modules/wrangler/bin/wrangler.js", [
 ]);
 run("web", "node_modules/vite/bin/vite.js", ["--host", "127.0.0.1"]);
 console.log(
-  "Apps: http://127.0.0.1:5173 (Rawatlogi at /rawatlogi, Starter at /starter) — close this process to stop.",
+  "Apps: http://127.0.0.1:5173 (Rawatlogi at /rawatlogi, Copy Their Style at /copytheirstyle). AI runners: npm run runner (Rawatlogi), npm run runner:style (Copy Their Style). Close this process to stop.",
 );

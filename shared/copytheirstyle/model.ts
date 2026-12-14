@@ -1,0 +1,189 @@
+import { z } from "zod";
+import { aestheticKeys, matchLevelKeys, seriesKeys, type Aesthetic, type MatchLevel, type Series } from "./brand.ts";
+
+// Generic helpers (record envelope, WIB dates, URL check) are shared with Rawatlogi; the data model is not.
+export { httpUrl, jakartaInput, fromJakarta, jakartaDay, type RecordItem } from "../model.ts";
+import { httpUrl } from "../model.ts";
+
+const aestheticEnum = z.enum(aestheticKeys as [Aesthetic, ...Aesthetic[]]);
+const seriesEnum = z.enum(seriesKeys as [Series, ...Series[]]);
+const matchEnum = z.enum(matchLevelKeys as [MatchLevel, ...MatchLevel[]]);
+const text = z.string().trim();
+const optionalUrl = z.union([httpUrl, z.literal("")]).default("");
+
+export const categories = ["Tops", "Bottoms", "Dresses", "Outerwear", "Shoes", "Bags", "Accessories", "Other"] as const;
+export const marketplaces = {
+  "tiktok-shop": "TikTok Shop",
+  shopee: "Shopee",
+  tokopedia: "Tokopedia",
+  lazada: "Lazada",
+  other: "Other",
+} as const;
+export type Marketplace = keyof typeof marketplaces;
+const marketplaceKeys = Object.keys(marketplaces) as [Marketplace, ...Marketplace[]];
+
+export const platforms = ["x", "threads", "facebook", "pinterest", "tiktok"] as const;
+export type Platform = (typeof platforms)[number];
+export const platformLabels: Record<Platform, string> = {
+  x: "X",
+  threads: "Threads",
+  facebook: "Facebook",
+  pinterest: "Pinterest",
+  tiktok: "TikTok",
+};
+/** Platforms whose post is a single caption rather than a thread of segments. */
+export const singleSegment = (p: Platform) => p === "facebook" || p === "pinterest" || p === "tiktok";
+/** Platforms where links in the text are not clickable: the link goes elsewhere (pin link, TikTok Shop showcase). */
+export const linksInText = (p: Platform) => p === "x" || p === "threads" || p === "facebook";
+
+export const productSchema = z.object({
+  name: text.min(1).max(180),
+  brand: text.max(120).default(""),
+  variant: text.max(180).default(""),
+  category: z.enum(categories),
+  marketplace: z.enum(marketplaceKeys).default("shopee"),
+  affiliateUrl: httpUrl,
+  listingUrl: optionalUrl,
+  colors: text.max(500).default(""),
+  sizes: text.max(500).default(""),
+  material: text.max(1000).default(""),
+  sellerClaims: text.max(6000).default(""),
+  notes: text.max(6000).default(""),
+  price: z.number().nonnegative().nullable().default(null),
+  commission: z.number().min(0).max(100).nullable().default(null),
+  confirmed: z.boolean().default(false),
+  imageId: z.string().uuid().nullable().default(null),
+});
+
+export const pieceSchema = z.object({
+  piece: text.min(1).max(200),
+  productId: text.max(100).default(""),
+  match: matchEnum.default("similar"),
+  note: text.max(1000).default(""),
+});
+
+// A look is a style reference to copy: what someone wore, and which products recreate it.
+export const lookSchema = z
+  .object({
+    title: text.min(1).max(250),
+    inspiration: text.max(300).default(""),
+    sourceUrl: optionalUrl,
+    imageId: z.string().uuid().nullable().default(null),
+    aesthetic: aestheticEnum.nullable().default(null),
+    occasion: text.max(300).default(""),
+    description: text.max(6000).default(""),
+    pieces: z.array(pieceSchema).max(15).default([]),
+    approved: z.boolean().default(false),
+  })
+  .superRefine((v, ctx) => {
+    v.pieces.forEach((p, i) => {
+      if (p.match === "exact" && (!p.productId || !p.note))
+        ctx.addIssue({
+          code: "custom",
+          path: ["pieces", i],
+          message: "An exact match needs a linked product and a note saying how it was confirmed",
+        });
+    });
+    if (v.approved && (!v.description || !v.pieces.some((p) => p.productId)))
+      ctx.addIssue({
+        code: "custom",
+        message: "Approval needs a description and at least one piece linked to a product",
+      });
+  });
+
+export const postSchema = z
+  .object({
+    // Empty lookId = a post about products alone. Empty productIds too = a brand post with no links.
+    lookId: text.default(""),
+    productIds: z.array(text.min(1)).max(10).default([]),
+    title: text.min(1).max(250),
+    platform: z.enum(platforms),
+    segments: z.array(text.min(1).max(10000)).min(1).max(12),
+    segmentImages: z.array(z.string().uuid().nullable()).max(12).default([]),
+    // Pinterest pin title, at most 100 characters.
+    headline: text.max(100).default(""),
+    // Destination link for platforms whose text links are not clickable (the Pinterest pin link).
+    linkUrl: optionalUrl,
+    aesthetic: aestheticEnum.nullable().default(null),
+    series: seriesEnum.nullable().default(null),
+    status: z.enum(["draft", "approved", "published"]).default("draft"),
+    scheduledAt: z.string().datetime().nullable().default(null),
+    publishedUrl: optionalUrl,
+    publishedAt: z.string().datetime().nullable().default(null),
+    warnings: z.array(text.max(2000)).max(30).default([]),
+  })
+  .superRefine((v, ctx) => {
+    if (singleSegment(v.platform) && v.segments.length > 1)
+      ctx.addIssue({ code: "custom", message: `${platformLabels[v.platform]} posts have a single caption` });
+    if (v.segmentImages.length > v.segments.length)
+      ctx.addIssue({ code: "custom", message: "There are more segment images than segments" });
+    if (new Set(v.productIds).size !== v.productIds.length)
+      ctx.addIssue({ code: "custom", message: "A product is linked twice" });
+    if (v.status === "draft") return;
+    if (v.segments.some((s) => weightedLength(s, v.platform) > limitFor(v.platform)))
+      ctx.addIssue({ code: "custom", message: "A segment exceeds the platform length limit" });
+    if (v.productIds.length && !v.segments.some(hasDisclosure))
+      ctx.addIssue({ code: "custom", message: "Include a clear affiliate disclosure before approval" });
+    if (v.platform === "pinterest" && v.productIds.length && !v.linkUrl)
+      ctx.addIssue({ code: "custom", message: "Set the pin link before approval" });
+    if (v.platform === "pinterest" && !v.headline)
+      ctx.addIssue({ code: "custom", message: "Add a pin title before approval" });
+    if (v.status === "published" && !v.publishedUrl)
+      ctx.addIssue({ code: "custom", message: "Record the published post URL" });
+  });
+
+export type Product = z.infer<typeof productSchema>;
+export type Piece = z.infer<typeof pieceSchema>;
+export type Look = z.infer<typeof lookSchema>;
+export type Post = z.infer<typeof postSchema>;
+export type Job = {
+  id: string;
+  status: "queued" | "running" | "completed" | "failed";
+  createdAt: string;
+  updatedAt: string;
+  error: string | null;
+  result: string | null;
+  payload: {
+    productId?: string;
+    lookId?: string;
+    angle: string;
+    kind?: "questions" | "styling" | "writing" | "connection-test";
+    purpose?: "styling" | "writing";
+    guidance?: string;
+    sessionId?: string;
+  };
+};
+
+const LIMITS: Record<Platform, number> = { x: 280, threads: 500, facebook: 2000, pinterest: 500, tiktok: 2200 };
+export function limitFor(platform: Platform) {
+  return LIMITS[platform];
+}
+// X: URLs count 23, characters above U+10FF count 2 (conservative). Others: Unicode code points.
+export function weightedLength(value: string, platform: Platform) {
+  if (platform !== "x") return Array.from(value).length;
+  return Array.from(value.replace(/https?:\/\/[^\s]+/g, "a".repeat(23))).reduce(
+    (sum, c) => sum + (c.codePointAt(0)! > 0x10ff ? 2 : 1),
+    0,
+  );
+}
+export function hasDisclosure(value: string) {
+  return /\b(afiliasi|affiliate)\b/i.test(value);
+}
+export const urlsIn = (value: string) => value.match(/https?:\/\/[^\s]+/g) ?? [];
+
+export const draftResultSchema = z
+  .object({
+    title: text.min(1).max(250),
+    headline: text.min(1).max(100),
+    pinterestLink: text.max(2000),
+    x: z.array(text.min(1).max(10000)).min(1).max(12),
+    threads: z.array(text.min(1).max(10000)).min(1).max(12),
+    facebook: z.array(text.min(1).max(10000)).min(1).max(1),
+    pinterest: z.array(text.min(1).max(10000)).min(1).max(1),
+    tiktok: z.array(text.min(1).max(10000)).min(1).max(1),
+    warnings: z.array(text.max(2000)).max(30),
+    aesthetic: aestheticEnum.optional(),
+    series: seriesEnum.optional(),
+  })
+  .strict();
+export type DraftResult = z.infer<typeof draftResultSchema>;

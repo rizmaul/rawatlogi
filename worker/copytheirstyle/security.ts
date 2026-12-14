@@ -1,4 +1,4 @@
-// Starter's own access-control helpers (kept separate from Rawatlogi's worker/rawatlogi/auth.ts).
+// Copy Their Style access-control helpers (kept separate from Rawatlogi's worker/rawatlogi/auth.ts).
 const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"];
 export const isLoopback = (url: string) => LOOPBACK.includes(new URL(url).hostname);
 

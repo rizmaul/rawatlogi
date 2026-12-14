@@ -1,11 +1,12 @@
 // Multi-app dispatcher. Each app is a separate Hono worker with its own bindings:
 //   /api/rawatlogi/*  /mcp/rawatlogi  -> worker/rawatlogi (RAWATLOGI_DB, RAWATLOGI_BUCKET, MCP_TOKEN, ...)
-//   /api/starter/*    /mcp/starter    -> worker/starter   (STARTER_DB, STARTER_BUCKET, STARTER_MCP_TOKEN)
+//   /api/copytheirstyle/*  /mcp/copytheirstyle -> worker/copytheirstyle (COPYTHEIRSTYLE_DB, COPYTHEIRSTYLE_BUCKET,
+//                                                  COPYTHEIRSTYLE_MCP_TOKEN, COPYTHEIRSTYLE_RUNNER_TOKEN, ...)
 // An app only receives its own bindings, so it cannot read another app's database, bucket or secrets.
 // Legacy unprefixed /api/* and /mcp still reach Rawatlogi so older runners, MCP registrations and
 // stored image URLs keep working. Everything else is the shared single-page UI.
 import rawatlogi, { type Env as RawatlogiEnv } from "./rawatlogi/index";
-import starter, { type StarterEnv } from "./starter/index";
+import copytheirstyle, { type StyleEnv } from "./copytheirstyle/index";
 
 export type Env = {
   ASSETS: Fetcher;
@@ -17,16 +18,19 @@ export type Env = {
   OPENAI_API_KEY?: string;
   SETTINGS_ENCRYPTION_KEY?: string;
   MCP_TOKEN?: string;
-  // Starter
-  STARTER_DB: D1Database;
-  STARTER_BUCKET?: R2Bucket;
-  STARTER_MCP_TOKEN?: string;
+  // Copy Their Style
+  COPYTHEIRSTYLE_DB: D1Database;
+  COPYTHEIRSTYLE_BUCKET?: R2Bucket;
+  COPYTHEIRSTYLE_RUNNER_TOKEN?: string;
+  COPYTHEIRSTYLE_OPENAI_API_KEY?: string;
+  COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY?: string;
+  COPYTHEIRSTYLE_MCP_TOKEN?: string;
 };
 
 type AppFetch = { fetch: (request: Request, env: any, ctx: ExecutionContext) => Response | Promise<Response> };
 type Mounted = { prefix: string; app: AppFetch; env: (env: Env) => object };
 
-export const APPS: Record<"rawatlogi" | "starter", Mounted> = {
+export const APPS: Record<"rawatlogi" | "copytheirstyle", Mounted> = {
   rawatlogi: {
     prefix: "rawatlogi",
     app: rawatlogi,
@@ -41,14 +45,17 @@ export const APPS: Record<"rawatlogi" | "starter", Mounted> = {
       MCP_TOKEN: e.MCP_TOKEN,
     }),
   },
-  starter: {
-    prefix: "starter",
-    app: starter,
-    env: (e): StarterEnv => ({
+  copytheirstyle: {
+    prefix: "copytheirstyle",
+    app: copytheirstyle,
+    env: (e): StyleEnv => ({
       APP_MODE: e.APP_MODE,
-      DB: e.STARTER_DB,
-      BUCKET: e.STARTER_BUCKET,
-      MCP_TOKEN: e.STARTER_MCP_TOKEN,
+      DB: e.COPYTHEIRSTYLE_DB,
+      BUCKET: e.COPYTHEIRSTYLE_BUCKET,
+      LOCAL_RUNNER_TOKEN: e.COPYTHEIRSTYLE_RUNNER_TOKEN,
+      OPENAI_API_KEY: e.COPYTHEIRSTYLE_OPENAI_API_KEY,
+      SETTINGS_ENCRYPTION_KEY: e.COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY,
+      MCP_TOKEN: e.COPYTHEIRSTYLE_MCP_TOKEN,
     }),
   },
 };

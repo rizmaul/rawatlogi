@@ -11,7 +11,7 @@ Rawatlogi exposes every app action as MCP tools at `/mcp/rawatlogi`, so an AI cl
 
 ## Connect Claude Code (local)
 
-The project already contains [.mcp.json](../.mcp.json), which registers `rawatlogi` (and the separate `starter` app) for Claude Code sessions opened in this folder. Its `headersHelper` runs [scripts/mcp-headers.mjs](../scripts/mcp-headers.mjs), which reads `MCP_TOKEN` from `.dev.vars` at connect time. The token is never copied into any config, and token rotation needs no re-registration. Start the app with `npm run dev`, open `claude` in this folder, and approve the `rawatlogi` project server when prompted.
+The project already contains [.mcp.json](../.mcp.json), which registers `rawatlogi` (and the separate `copytheirstyle` app) for Claude Code sessions opened in this folder. Its `headersHelper` runs [scripts/mcp-headers.mjs](../scripts/mcp-headers.mjs), which reads `MCP_TOKEN` from `.dev.vars` at connect time. The token is never copied into any config, and token rotation needs no re-registration. Start the app with `npm run dev`, open `claude` in this folder, and approve the `rawatlogi` project server when prompted.
 
 Alternative (user-wide, stores the token in your Claude Code user config): run this in PowerShell from the project folder. It reads the token without showing it:
 
@@ -44,9 +44,9 @@ The briefs include the prompts saved in Settings (writer, editor, voice, researc
 
 Deliberately not exposed: setting or removing the gateway API key, and the runner endpoints.
 
-## Starter app MCP
+## Copy Their Style MCP
 
-The separate Starter app has its own MCP server at `/mcp/starter` (tools: `list_notes`, `create_note`, `update_note`, `delete_note`) with its own `STARTER_MCP_TOKEN`. Each token works only on its own endpoint. See [multi-app](multi-app.md).
+Copy Their Style has its own MCP server at `/mcp/copytheirstyle` with its own `COPYTHEIRSTYLE_MCP_TOKEN`. Tools cover products, looks (with pieces), posts, images, styling and writing briefs (`get_styling_brief`, `save_styling_session`, `get_writing_brief`, `save_writing_session`), the calendar, sessions, prompts and export. Claude can save styling and writing sessions directly, so no API key is needed when working through MCP. Each token works only on its own endpoint. See [multi-app](multi-app.md).
 
 ## Safety notes
 

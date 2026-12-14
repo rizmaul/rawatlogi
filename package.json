@@ -9,14 +9,15 @@
     "dev:web": "vite --host 127.0.0.1",
     "dev:api": "wrangler dev --ip 127.0.0.1 --port 8787",
     "runner": "node scripts/runner.mjs",
+    "runner:style": "node scripts/copytheirstyle/runner.mjs",
     "brand:tokens": "node scripts/brand-tokens.mjs",
-    "build": "node --check scripts/api-runner.mjs && node --check scripts/ai-tasks.mjs && node --check scripts/job-pool.mjs && node --check scripts/writing-flow.mjs && node --check scripts/writing-prompts.mjs && tsc --noEmit && vite build",
+    "build": "node --check scripts/api-runner.mjs && node --check scripts/ai-tasks.mjs && node --check scripts/job-pool.mjs && node --check scripts/writing-flow.mjs && node --check scripts/writing-prompts.mjs && node --check scripts/copytheirstyle/runner.mjs && node --check scripts/copytheirstyle/writing-flow.mjs && tsc --noEmit && vite build",
     "test": "tsx --test tests/*.test.ts",
-    "db:local": "wrangler d1 migrations apply RAWATLOGI_DB --local && wrangler d1 migrations apply STARTER_DB --local",
+    "db:local": "wrangler d1 migrations apply RAWATLOGI_DB --local && wrangler d1 migrations apply COPYTHEIRSTYLE_DB --local",
     "deploy": "npm run deploy:prod",
     "deploy:prod": "npm run check:production && npm run build && npm run db:production && wrangler deploy --env production",
     "check:production": "node scripts/check-production.mjs",
-    "db:production": "wrangler d1 migrations apply RAWATLOGI_DB --env production --remote && wrangler d1 migrations apply STARTER_DB --env production --remote",
+    "db:production": "wrangler d1 migrations apply RAWATLOGI_DB --env production --remote && wrangler d1 migrations apply COPYTHEIRSTYLE_DB --env production --remote",
     "deploy:dry-run": "wrangler deploy --env production --dry-run"
   },
   "dependencies": {

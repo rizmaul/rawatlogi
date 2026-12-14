@@ -1,0 +1,275 @@
+// Copy Their Style worker: fashion affiliate studio with its own database, bucket, AI settings,
+// job runner token and MCP token. Mounted by worker/index.ts at /api/copytheirstyle and /mcp/copytheirstyle.
+import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { z, ZodError } from "zod";
+import { ProviderError } from "../../shared/ai";
+import { imageContentType, MAX_IMAGE_BYTES } from "../../shared/images";
+import {
+  lookSchema,
+  postSchema,
+  productSchema,
+  linksInText,
+  urlsIn,
+  type Look,
+  type Post,
+  type Product,
+} from "../../shared/copytheirstyle/model";
+import { isLoopback, tokenValid } from "./security";
+import { fail, get, list, now, type Kind, type StyleEnv } from "./db";
+export type { StyleEnv } from "./db";
+import { readSessions, registerSessionRoutes } from "./sessions";
+import { registerMcp } from "./mcp";
+
+const app = new Hono<{ Bindings: StyleEnv }>();
+const imageKey = (id: string) => "images/" + id;
+
+app.onError((err, c) => {
+  if (err instanceof ProviderError) return c.json({ error: err.message }, 502);
+  if (err instanceof ZodError)
+    return c.json({ error: err.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ") }, 400);
+  if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
+  console.error(err.message);
+  return c.json({ error: "The request failed. Check the local API terminal." }, 500);
+});
+
+// Generation needs the local Node runner, so these routes are local-only.
+const LOCAL_ONLY = [
+  /^POST \/api\/topics\/generate$/,
+  /^POST \/api\/sessions$/,
+  /^POST \/api\/sessions\/[^/]+\/retry$/,
+  /^POST \/api\/settings\/ai\/test$/,
+  /^[A-Z]+ \/api\/runner\//,
+];
+const LOCAL_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8787", "http://127.0.0.1:8787"];
+app.use("/api/*", async (c, next) => {
+  const mode = c.env.APP_MODE;
+  if (mode !== "local" && mode !== "production") return c.json({ error: "APP_MODE must be local or production." }, 503);
+  if (mode === "production" && LOCAL_ONLY.some((r) => r.test(`${c.req.method} ${c.req.path}`)))
+    return c.json({ error: "AI generation runs only in the local app. In the cloud, use the MCP tools (save_styling_session / save_writing_session)." }, 400);
+  c.header("Cache-Control", "no-store");
+  if (c.env.MCP_INTERNAL === true) return next();
+  const origin = c.req.header("origin");
+  if (mode === "local") {
+    if (!isLoopback(c.req.url)) return c.json({ error: "Local mode accepts loopback hosts only." }, 503);
+    if (origin && !LOCAL_ORIGINS.includes(origin)) return c.json({ error: "Origin not allowed" }, 403);
+  } else if (origin && origin !== new URL(c.req.url).origin) return c.json({ error: "Origin not allowed" }, 403);
+  if (c.req.header("sec-fetch-site") === "cross-site") return c.json({ error: "Cross-site requests are not allowed" }, 403);
+  await next();
+});
+
+app.get("/api/health", (c) =>
+  c.json({ ok: true, app: "copytheirstyle", mode: c.env.APP_MODE, storage: !!c.env.BUCKET, timeZone: "Asia/Jakarta" }),
+);
+
+// ---- Images (product photos, look references, post images) ----
+app.post("/api/images", async (c) => {
+  if (!c.env.BUCKET) throw new HTTPException(503, { message: "Image storage is not active. Restart the local API." });
+  if (Number(c.req.header("content-length") || 0) > MAX_IMAGE_BYTES)
+    throw new HTTPException(413, { message: "Choose an image smaller than 5 MB." });
+  const reader = c.req.raw.body?.getReader();
+  if (!reader) return fail("Choose an image to upload.");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_IMAGE_BYTES) throw new HTTPException(413, { message: "Choose an image smaller than 5 MB." });
+      chunks.push(value);
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const contentType = imageContentType(bytes);
+  if (!contentType) throw new HTTPException(415, { message: "Use a JPEG, PNG, or WebP image." });
+  const id = crypto.randomUUID();
+  await c.env.BUCKET.put(imageKey(id), bytes, { httpMetadata: { contentType }, customMetadata: { uploadedAt: now() } });
+  return c.json({ id, contentType, size }, 201);
+});
+app.get("/api/images/:id", async (c) => {
+  const id = z.string().uuid().parse(c.req.param("id"));
+  const object = await c.env.BUCKET?.get(imageKey(id));
+  if (!object) throw new HTTPException(404, { message: "Image not found" });
+  c.header("Content-Type", object.httpMetadata?.contentType || "application/octet-stream");
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Cache-Control", "private, max-age=3600");
+  return c.body(object.body);
+});
+async function imageReferenced(db: D1Database, id: string) {
+  const row = await db
+    .prepare(
+      "SELECT id FROM records WHERE (kind IN ('product','look') AND json_extract(data,'$.imageId')=?1) OR (kind='post' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.segmentImages')) WHERE value=?1)) LIMIT 1",
+    )
+    .bind(id)
+    .first();
+  return !!row;
+}
+async function cleanupImages(env: StyleEnv, ids: (string | null | undefined)[]) {
+  for (const id of new Set(ids.filter((v): v is string => !!v)))
+    if (!(await imageReferenced(env.DB, id))) await env.BUCKET?.delete(imageKey(id));
+}
+app.delete("/api/images/:id", async (c) => {
+  const id = z.string().uuid().parse(c.req.param("id"));
+  if (await imageReferenced(c.env.DB, id)) return c.json({ kept: true });
+  await c.env.BUCKET?.delete(imageKey(id));
+  return c.json({ deleted: true });
+});
+async function requireImage(env: StyleEnv, id: string | null | undefined, what: string) {
+  if (id && (!env.BUCKET || !(await env.BUCKET.head(imageKey(id)))))
+    fail(`The ${what} is unavailable. Upload it again before saving.`);
+}
+
+// ---- State and export ----
+async function readJobs(db: D1Database) {
+  const rows = await db
+    .prepare("SELECT id,status,created_at,updated_at,error,result,payload FROM jobs ORDER BY created_at DESC LIMIT 30")
+    .all<{ id: string; status: string; created_at: string; updated_at: string; error: string | null; result: string | null; payload: string }>();
+  return rows.results.map((j) => {
+    const { product, look, products, catalogue, ...payload } = JSON.parse(j.payload);
+    return { id: j.id, status: j.status, createdAt: j.created_at, updatedAt: j.updated_at, error: j.error, result: j.result, payload };
+  });
+}
+app.get("/api/state", async (c) => {
+  const [products, looks, posts, jobs, sessions] = await Promise.all([
+    list<Product>(c.env.DB, "product"),
+    list<Look>(c.env.DB, "look"),
+    list<Post>(c.env.DB, "post"),
+    readJobs(c.env.DB),
+    readSessions(c.env.DB),
+  ]);
+  return c.json({ products, looks, posts, jobs, sessions });
+});
+app.get("/api/export", async (c) => {
+  const records = await c.env.DB.prepare("SELECT * FROM records ORDER BY created_at").all();
+  const jobs = await c.env.DB.prepare("SELECT id,status,payload,result,error,created_at,updated_at FROM jobs").all();
+  c.header("Content-Disposition", 'attachment; filename="copytheirstyle-backup.json"');
+  return c.json({ app: "copytheirstyle", schemaVersion: 1, exportedAt: now(), records: records.results, jobs: jobs.results, sessions: await readSessions(c.env.DB) });
+});
+
+// ---- Records ----
+const schemas = { product: productSchema, look: lookSchema, post: postSchema };
+async function validateLinks(env: StyleEnv, kind: Kind, data: any) {
+  if (kind === "product") return requireImage(env, data.imageId, "product photo");
+  if (kind === "look") {
+    await requireImage(env, data.imageId, "reference image");
+    for (const piece of data.pieces as Look["pieces"]) if (piece.productId) await get(env.DB, piece.productId, "product");
+    return;
+  }
+  const post = data as Post;
+  for (const id of post.segmentImages) await requireImage(env, id, "segment image");
+  if (post.lookId) {
+    const look = await get<Look>(env.DB, post.lookId, "look");
+    if (post.status !== "draft" && !look.data.approved) fail("Approve the look before approving a post about it.");
+  }
+  const products = await Promise.all(post.productIds.map((id) => get<Product>(env.DB, id, "product")));
+  if (post.status !== "draft" && products.some((p) => !p.data.confirmed))
+    fail("Confirm every linked product before approving content.");
+  const allowed = new Set(products.map((p) => p.data.affiliateUrl));
+  const links = post.segments.flatMap(urlsIn);
+  if (!linksInText(post.platform) && links.length) fail("Links in this platform's text are not clickable. Remove the URLs.");
+  if (links.some((u) => !allowed.has(u)))
+    fail(products.length ? "Use only the exact affiliate links of the linked products." : "A post without linked products cannot carry links.");
+  if (post.linkUrl && !allowed.has(post.linkUrl)) fail("The pin link must be the affiliate link of a linked product.");
+}
+/** Approved posts that depend on a changed product or look go back to draft for another review. */
+async function reopenPosts(env: StyleEnv, matches: (p: Post) => boolean, reason: string) {
+  const affected = (await list<Post>(env.DB, "post")).filter((p) => p.data.status === "approved" && matches(p.data));
+  if (affected.length)
+    await env.DB.batch(
+      affected.map((p) =>
+        env.DB.prepare("UPDATE records SET data=?,version=version+1,updated_at=? WHERE id=? AND version=?").bind(
+          JSON.stringify({ ...p.data, status: "draft", warnings: [...p.data.warnings, reason].slice(-30) }),
+          now(),
+          p.id,
+          p.version,
+        ),
+      ),
+    );
+}
+const changedBesides = (a: any, b: any, ignore: string[]) =>
+  Object.keys(a).some((k) => !ignore.includes(k) && JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+
+app.post("/api/records/:kind", async (c) => {
+  const kind = c.req.param("kind") as Kind;
+  if (!schemas[kind]) throw new HTTPException(404);
+  const data = schemas[kind].parse(await c.req.json());
+  await validateLinks(c.env, kind, data);
+  const id = crypto.randomUUID(), stamp = now();
+  await c.env.DB.prepare("INSERT INTO records(id,kind,data,created_at,updated_at) VALUES(?,?,?,?,?)")
+    .bind(id, kind, JSON.stringify(data), stamp, stamp)
+    .run();
+  return c.json(await get(c.env.DB, id, kind), 201);
+});
+app.put("/api/records/:kind/:id", async (c) => {
+  const kind = c.req.param("kind") as Kind;
+  if (!schemas[kind]) throw new HTTPException(404);
+  const body = z.object({ version: z.number().int().positive(), data: z.unknown() }).parse(await c.req.json());
+  const previous = await get<any>(c.env.DB, c.req.param("id"), kind);
+  const data: any = schemas[kind].parse(body.data);
+  if (previous.version !== body.version) throw new HTTPException(409, { message: "This record changed. Reload before saving." });
+  if (kind === "post") {
+    if (previous.data.status === "published") fail("Published posts are read-only. Create a new draft for revisions.");
+    if (previous.data.lookId !== data.lookId) fail("A post's look cannot be changed. Create a separate post.");
+  }
+  await validateLinks(c.env, kind, data);
+  if (kind === "post" && data.status === "published" && previous.data.status !== "published") data.publishedAt = now();
+  const result = await c.env.DB.prepare("UPDATE records SET data=?,version=version+1,updated_at=? WHERE id=? AND kind=? AND version=?")
+    .bind(JSON.stringify(data), now(), previous.id, kind, body.version)
+    .run();
+  if (!result.meta.changes) throw new HTTPException(409, { message: "Record changed; reload before saving." });
+  if (kind === "post")
+    await cleanupImages(c.env, (previous.data.segmentImages ?? []).filter((id: string | null) => !data.segmentImages.includes(id)));
+  else await cleanupImages(c.env, previous.data.imageId !== data.imageId ? [previous.data.imageId] : []);
+  // A photo-only change does not alter what an approved post says.
+  if (kind === "product" && changedBesides(data, previous.data, ["imageId"]))
+    await reopenPosts(c.env, (p) => p.productIds.includes(previous.id), "Linked product details changed. Review this draft again.");
+  if (kind === "look" && changedBesides(data, previous.data, ["imageId"]))
+    await reopenPosts(c.env, (p) => p.lookId === previous.id, "The linked look changed. Review this draft again.");
+  return c.json(await get(c.env.DB, previous.id, kind));
+});
+app.delete("/api/records/:kind/:id", async (c) => {
+  const kind = c.req.param("kind") as Kind, id = c.req.param("id");
+  if (!schemas[kind]) throw new HTTPException(404);
+  const record = await get<any>(c.env.DB, id, kind);
+  if (kind === "product") {
+    const [looks, posts, session] = await Promise.all([
+      list<Look>(c.env.DB, "look"),
+      list<Post>(c.env.DB, "post"),
+      c.env.DB.prepare("SELECT id FROM sessions WHERE product_id=? LIMIT 1").bind(id).first(),
+    ]);
+    if (session || looks.some((l) => l.data.pieces.some((p) => p.productId === id)) || posts.some((p) => p.data.productIds.includes(id)))
+      fail("This product is used by a look, post or session. Unlink it first, or keep it for traceability.");
+  }
+  if (kind === "look") {
+    const [posts, session] = await Promise.all([
+      list<Post>(c.env.DB, "post"),
+      c.env.DB.prepare("SELECT id FROM sessions WHERE look_id=? LIMIT 1").bind(id).first(),
+    ]);
+    if (session || posts.some((p) => p.data.lookId === id)) fail("This look has posts or sessions. Keep it for traceability.");
+  }
+  if (kind === "post" && record.data.status === "published") fail("Published posts cannot be deleted.");
+  await c.env.DB.prepare("DELETE FROM records WHERE id=? AND kind=?").bind(id, kind).run();
+  await cleanupImages(c.env, kind === "post" ? record.data.segmentImages ?? [] : [record.data.imageId]);
+  return c.json({ ok: true });
+});
+
+// ---- Runner authentication (the local Node job runner) ----
+app.use("/api/runner/*", async (c, next) => {
+  if (!(await tokenValid(c.req.header("Authorization"), c.env.LOCAL_RUNNER_TOKEN)))
+    return c.json({ error: "Runner authentication required" }, 401);
+  await next();
+});
+registerSessionRoutes(app);
+app.all("/api/*", (c) => c.json({ error: "Endpoint not found" }, 404));
+registerMcp(app);
+app.all("*", (c) => c.json({ error: "Not found" }, 404));
+export default app;
+export type StyleApp = typeof app;

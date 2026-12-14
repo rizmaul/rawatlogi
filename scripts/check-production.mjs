@@ -17,7 +17,7 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 // Every app needs its own provisioned database and bucket.
 for (const [app, dbBinding, bucketBinding] of [
   ["Rawatlogi", "RAWATLOGI_DB", "RAWATLOGI_BUCKET"],
-  ["Starter", "STARTER_DB", "STARTER_BUCKET"],
+  ["Copy Their Style", "COPYTHEIRSTYLE_DB", "COPYTHEIRSTYLE_BUCKET"],
 ]) {
   const db = prod?.d1_databases?.find((binding) => binding.binding === dbBinding);
   const id = db?.database_id ?? "";

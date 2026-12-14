@@ -1,5 +1,5 @@
 // Prints the Authorization header for a local app's MCP server (used by .mcp.json headersHelper).
-// Usage: node scripts/mcp-headers.mjs [TOKEN_VAR]  (MCP_TOKEN = Rawatlogi, STARTER_MCP_TOKEN = Starter).
+// Usage: node scripts/mcp-headers.mjs [TOKEN_VAR]  (MCP_TOKEN = Rawatlogi, COPYTHEIRSTYLE_MCP_TOKEN = Copy Their Style).
 // Reads the token from .dev.vars at connect time so it is never copied into other config files.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";

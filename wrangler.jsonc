@@ -23,10 +23,10 @@
 			"migrations_dir": "migrations/rawatlogi",
 		},
 		{
-			"binding": "STARTER_DB",
-			"database_name": "starter",
-			"database_id": "00000000-0000-0000-0000-000000000001",
-			"migrations_dir": "migrations/starter",
+			"binding": "COPYTHEIRSTYLE_DB",
+			"database_name": "copytheirstyle",
+			"database_id": "00000000-0000-0000-0000-000000000002",
+			"migrations_dir": "migrations/copytheirstyle",
 		},
 	],
 	"vars": {
@@ -38,13 +38,14 @@
 			"bucket_name": "rawatlogi-product-images"
 		},
 		{
-			"binding": "STARTER_BUCKET",
-			"bucket_name": "starter-files"
+			"binding": "COPYTHEIRSTYLE_BUCKET",
+			"bucket_name": "copytheirstyle-images"
 		},
 	],
 	// Cloud deployment (not deployed yet). See docs/cloudflare-deployment.md.
 	// Fill in database_id, set secrets with
-	// `wrangler secret put MCP_TOKEN --env production` (and SETTINGS_ENCRYPTION_KEY, STARTER_MCP_TOKEN),
+	// `wrangler secret put MCP_TOKEN --env production` (and SETTINGS_ENCRYPTION_KEY,
+	// COPYTHEIRSTYLE_MCP_TOKEN, COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY),
 	// then `npm run deploy:prod`.
 	"env": {
 		"production": {
@@ -60,11 +61,11 @@
 					"migrations_dir": "migrations/rawatlogi",
 				},
 				{
-					// Not provisioned yet: run `npx wrangler d1 create starter-prod` and paste its ID here.
-					"binding": "STARTER_DB",
-					"database_name": "starter-prod",
+					// Not provisioned yet: run `npx wrangler d1 create copytheirstyle-prod` and paste its ID here.
+					"binding": "COPYTHEIRSTYLE_DB",
+					"database_name": "copytheirstyle-prod",
 					"database_id": "00000000-0000-0000-0000-000000000000",
-					"migrations_dir": "migrations/starter",
+					"migrations_dir": "migrations/copytheirstyle",
 				},
 			],
 			"r2_buckets": [
@@ -73,9 +74,9 @@
 					"bucket_name": "rawatlogi-prod-images"
 				},
 				{
-					// Not provisioned yet: run `npx wrangler r2 bucket create starter-prod-files`.
-					"binding": "STARTER_BUCKET",
-					"bucket_name": "starter-prod-files"
+					// Not provisioned yet: run `npx wrangler r2 bucket create copytheirstyle-prod-images`.
+					"binding": "COPYTHEIRSTYLE_BUCKET",
+					"bucket_name": "copytheirstyle-prod-images"
 				},
 			],
 		},
