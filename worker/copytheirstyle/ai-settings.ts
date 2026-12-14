@@ -6,7 +6,7 @@ import {
   modelProfile,
   selectModelConfig,
   type ModelPurpose,
-} from "../../shared/ai";
+} from "../../shared/copytheirstyle/ai";
 import { cleanPromptOverrides, type PromptOverrides } from "../../shared/copytheirstyle/prompts";
 export type SettingsEnv = {
   DB: D1Database;

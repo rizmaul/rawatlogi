@@ -2,8 +2,8 @@
 // its own API prefix, its own runner token, and this app's own AI settings and prompts.
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { runJobPool } from "../job-pool.mjs";
-import { callAI, modelPurposeForJob } from "../../shared/ai.ts";
+import { runJobPool } from "./job-pool.mjs";
+import { callAI, modelPurposeForJob } from "../../shared/copytheirstyle/ai.ts";
 import { schemas } from "../../shared/copytheirstyle/tasks.ts";
 import { taskInstructions } from "../../shared/copytheirstyle/prompts.ts";
 import { generateWritingDraft } from "./writing-flow.mjs";

@@ -1,4 +1,4 @@
-import type { ModelProfile } from '../../../../shared/ai';
+import type { ModelProfile } from '../../../../shared/copytheirstyle/ai';
 import { Field } from './ui';
 
 export function ModelProfileFields({label, profile, onChange}: {label: string; profile: ModelProfile; onChange: (profile: ModelProfile) => void}) {

@@ -3,7 +3,7 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z, ZodError } from "zod";
-import { ProviderError } from "../../shared/ai";
+import { ProviderError } from "../../shared/copytheirstyle/ai";
 import { imageContentType, MAX_IMAGE_BYTES } from "../../shared/images";
 import {
   lookSchema,

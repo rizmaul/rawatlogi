@@ -2,7 +2,7 @@
 import type { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { executionSchema } from "../../shared/ai";
+import { executionSchema } from "../../shared/copytheirstyle/ai";
 import { draftResultSchema, platforms, postSchema, type DraftResult, type Look, type Product, type RecordItem } from "../../shared/copytheirstyle/model";
 import { defaultPrompts, promptInfo, taskInstructions } from "../../shared/copytheirstyle/prompts";
 import {

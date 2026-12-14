@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { matchLevelKeys, type MatchLevel } from "./brand.ts";
-import type { AIExecution } from "../ai.ts";
+import type { AIExecution } from "./ai.ts";
 
 export const topicSchema = z.object({
   title: z.string().trim().min(3).max(300),

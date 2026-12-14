@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Save, Check, PlugZap } from "lucide-react";
-import { defaultAPIConfig, modelProfile, type APIConfig, type ModelPurpose } from "../../../../shared/ai";
+import { defaultAPIConfig, modelProfile, type APIConfig, type ModelPurpose } from "../../../../shared/copytheirstyle/ai";
 import { api } from "../lib";
 import { ModelProfileFields } from "./ModelProfileFields";
 import { Field, Tag } from "./ui";
