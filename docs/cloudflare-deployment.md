@@ -24,10 +24,9 @@ Use Node 24 and run commands from the repository root.
 
    ```powershell
    npx wrangler secret put MCP_TOKEN --env production
-   npx wrangler secret put SETTINGS_ENCRYPTION_KEY --env production
    ```
 
-   Generate independent values locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`. Use one value per secret. The encryption key must decode to 32 bytes; the MCP token must have at least 32 characters. Keep secure backups. Never commit keys or reuse local credentials. Rotating the encryption key prevents decrypting previously saved settings.
+   Generate independent values locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`. Use one value per secret. The MCP token must have at least 32 characters. Keep secure backups. Never commit keys or reuse local credentials. 
 5. Run `npm run check:production`, `npm run build`, `npm test`, and `npm run deploy:dry-run`.
 6. Run `npm run deploy`. It validates configuration, builds, applies remote D1 migrations, and deploys the `rawatlogi` production Worker. Back up existing production data before schema changes. Verify the dashboard and `/api/health` without login, image upload, and MCP with the production token. MCP requests without credentials should fail.
 

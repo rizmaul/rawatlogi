@@ -14,9 +14,6 @@ export type Env = {
   // Rawatlogi
   RAWATLOGI_DB: D1Database;
   RAWATLOGI_BUCKET: R2Bucket;
-  LOCAL_RUNNER_TOKEN: string;
-  OPENAI_API_KEY?: string;
-  SETTINGS_ENCRYPTION_KEY?: string;
   MCP_TOKEN?: string;
   // Copy Their Style
   COPYTHEIRSTYLE_DB: D1Database;
@@ -39,9 +36,6 @@ export const APPS: Record<"rawatlogi" | "copytheirstyle", Mounted> = {
       APP_MODE: e.APP_MODE,
       DB: e.RAWATLOGI_DB,
       BUCKET: e.RAWATLOGI_BUCKET,
-      LOCAL_RUNNER_TOKEN: e.LOCAL_RUNNER_TOKEN,
-      OPENAI_API_KEY: e.OPENAI_API_KEY,
-      SETTINGS_ENCRYPTION_KEY: e.SETTINGS_ENCRYPTION_KEY,
       MCP_TOKEN: e.MCP_TOKEN,
     }),
   },

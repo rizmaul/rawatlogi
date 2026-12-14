@@ -12,7 +12,7 @@ This repository hosts several separate apps behind one dev server and one Cloudf
 | MCP | `/mcp/rawatlogi` with `MCP_TOKEN` | `/mcp/copytheirstyle` with `COPYTHEIRSTYLE_MCP_TOKEN` |
 | D1 binding (local / production) | `RAWATLOGI_DB` (`affiliate-studio` / `rawatlogi-prod`) | `COPYTHEIRSTYLE_DB` (`copytheirstyle` / `copytheirstyle-prod`) |
 | R2 binding (local / production) | `RAWATLOGI_BUCKET` (`rawatlogi-product-images` / `rawatlogi-prod-images`) | `COPYTHEIRSTYLE_BUCKET` (`copytheirstyle-images` / `copytheirstyle-prod-images`) |
-| Other secrets | `SETTINGS_ENCRYPTION_KEY`, `LOCAL_RUNNER_TOKEN` | `COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY`, `COPYTHEIRSTYLE_RUNNER_TOKEN` |
+| Other secrets | none (built-in AI removed; Claude drafts over MCP) | `COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY`, `COPYTHEIRSTYLE_RUNNER_TOKEN` |
 | UI code | [src/apps/rawatlogi](../src/apps/rawatlogi) | [src/apps/copytheirstyle](../src/apps/copytheirstyle) |
 | Worker code | [worker/rawatlogi](../worker/rawatlogi) | [worker/copytheirstyle](../worker/copytheirstyle) |
 | Migrations | [migrations/rawatlogi](../migrations/rawatlogi) | [migrations/copytheirstyle](../migrations/copytheirstyle) |

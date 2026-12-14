@@ -14,24 +14,18 @@ flowchart LR
  RUN -->|Validated final results| API
 ```
 
-The worker reads credentials through a runner-authenticated endpoint. The server encrypts the stored API key with AES-GCM using `SETTINGS_ENCRYPTION_KEY` from ignored `.dev.vars`. Public settings expose only a configured flag. Secrets are excluded from job snapshots and workspace exports. No Codex process is spawned.
+Rawatlogi no longer runs AI itself: Claude writes drafts over MCP and `worker/rawatlogi/drafts.ts` validates and saves them. The runner flow above now applies only to Copy Their Style (`npm run runner:style`). Its worker reads credentials through a runner-authenticated endpoint, and the server encrypts the stored API key with AES-GCM using `COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY` from ignored `.dev.vars`. Public settings expose only a configured flag. Secrets are excluded from job snapshots and workspace exports. No Codex process is spawned.
 
 ## Source ownership
 
-- `src/apps/rawatlogi/pages`: main library/studio, new-session planners, session detail, catalog, calendar, settings.
+- `src/apps/rawatlogi/pages`: library/studio, catalog, calendar, settings (backup).
 - `src/apps/rawatlogi/components/ProductGallery.tsx`: image/name selection, search, pagination.
-- `src/apps/rawatlogi/components/TopicPlanner.tsx`: guidance, generated suggestions, manual/editable topics, batch start.
-- `src/apps/rawatlogi/components/SessionList.tsx`: independent session status/progress cards.
-- `src/apps/rawatlogi/components/APISettings.tsx`: redacted settings and asynchronous connectivity test.
 - `src/apps/rawatlogi/hooks/useWorkspace.tsx`: shared state, persistence actions, polling.
 - `src/apps/rawatlogi/hooks/useRoute.ts` and `src/apps/rawatlogi/lib/routes.ts`: addressable paths and browser history.
 - `src/apps/rawatlogi/lib/catalog.ts`: pure filtering/pagination.
-- `worker/rawatlogi/index.ts`: records, image uploads, jobs, protected runner claims/completion.
-- `worker/rawatlogi/session-routes.ts`: settings, topic/session API, heartbeat, specialized completion.
-- `worker/rawatlogi/ai-settings.ts`: encrypted credential storage.
-- `shared/ai.ts`: Responses/Chat protocol adapter, final-output extraction, sanitized errors.
-- `shared/sessions.ts`: topic/report/session contracts.
-- `scripts/api-runner.mjs` and `scripts/ai-tasks.mjs`: orchestration and task instructions/JSON schemas.
+- `worker/rawatlogi/index.ts`: records and image uploads.
+- `worker/rawatlogi/drafts.ts`: validated draft saving (used by MCP).
+- Copy Their Style's AI pieces: `shared/copytheirstyle/ai.ts` (protocol adapter), `worker/copytheirstyle/sessions.ts` and `ai-settings.ts`, `scripts/copytheirstyle/runner.mjs`.
 
 ## Data model
 

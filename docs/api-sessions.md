@@ -1,5 +1,7 @@
 # Product selection, topic sessions, and API configuration
 
+> **Rawatlogi no longer has built-in AI** (removed in PR #1). Rawatlogi drafts are now written by Claude over MCP and saved through `worker/rawatlogi/drafts.ts`. The queued-session and API-key flow below now applies only to **Copy Their Style**, whose code is in `worker/copytheirstyle/sessions.ts`, `worker/copytheirstyle/ai-settings.ts`, `shared/copytheirstyle/` and `scripts/copytheirstyle/` (run with `npm run runner:style`; its key is `COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY`). File paths further down describe the old Rawatlogi version.
+
 ## Using the new workflow
 
 1. In **Research library** or **Writing studio**, choose **New research session** or **New writing session**.
