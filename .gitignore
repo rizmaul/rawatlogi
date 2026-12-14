@@ -13,3 +13,6 @@ Thumbs.db
 coverage/
 .runner-work/
 *.log
+
+# Local production database exports
+backups/

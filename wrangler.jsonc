@@ -44,7 +44,7 @@
 	],
 	// Frontend-only previews until separate D1 and R2 resources are configured.
 	"previews": {},
-	// Cloud deployment (not deployed yet). See docs/cloudflare-deployment.md.
+	// Cloud deployment (live at rawatlogi.rizkim0071.workers.dev). See docs/cloudflare-deployment.md.
 	// Fill in database_id, set secrets with
 	// `wrangler secret put MCP_TOKEN --env production` (and
 	// COPYTHEIRSTYLE_MCP_TOKEN, COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY),
@@ -66,7 +66,7 @@
 					// Not provisioned yet: run `npx wrangler d1 create copytheirstyle-prod` and paste its ID here.
 					"binding": "COPYTHEIRSTYLE_DB",
 					"database_name": "copytheirstyle-prod",
-					"database_id": "00000000-0000-0000-0000-000000000000",
+					"database_id": "57538f12-8c00-4ce7-8d8e-4771398fc6da",
 					"migrations_dir": "migrations/copytheirstyle",
 				},
 			],
