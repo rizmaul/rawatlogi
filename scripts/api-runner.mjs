@@ -4,7 +4,7 @@ import { runJobPool } from "./job-pool.mjs";
 import { callAI, modelPurposeForJob } from "../shared/ai.ts";
 import { schemas, instructions as defaultInstructions } from "./ai-tasks.mjs";
 import { generateWritingDraft } from "./writing-flow.mjs";
-const api = process.env.STUDIO_API_URL || "http://127.0.0.1:8787";
+const api = (process.env.STUDIO_API_URL || "http://127.0.0.1:8787") + "/api/rawatlogi";
 if (!["localhost", "127.0.0.1"].includes(new URL(api).hostname))
   throw new Error("The local API worker only connects to loopback.");
 const vars = await readFile(resolve(".dev.vars"), "utf8").catch(() => "");
@@ -43,7 +43,7 @@ async function processJob(job) {
     let progress = "Preparing API request";
     let execution;
     const beat = () =>
-      request(`/api/runner/${job.id}/heartbeat`, {
+      request(`/runner/${job.id}/heartbeat`, {
         claimToken: job.claimToken,
         progress: (execution ? `${execution.purpose === "content" ? "Content" : "Research"} | ${execution.model} | ${progress}` : progress).slice(0, 200),
       });
@@ -58,7 +58,7 @@ async function processJob(job) {
       const payload = job.payload;
       const purpose = modelPurposeForJob(payload);
       // Prompts come from Settings (defaults when not overridden) and stay fixed for this job.
-      const { prompts, ...config } = await request("/api/runner/config?purpose=" + purpose);
+      const { prompts, ...config } = await request("/runner/config?purpose=" + purpose);
       const instructions = { ...defaultInstructions, ...(prompts ?? {}) };
       execution = { purpose, model: config.model, effort: config.effort };
       const kind = payload.kind || "writing";
@@ -83,7 +83,7 @@ async function processJob(job) {
           throw new Error(
             "The provider replied but the connectivity test did not match the expected result.",
           );
-        await request(`/api/runner/${job.id}/finish`, {
+        await request(`/runner/${job.id}/finish`, {
           claimToken: job.claimToken,
           result: { ok: true, model: config.model, effort: config.effort },
           usage: answer.usage,
@@ -151,7 +151,7 @@ async function processJob(job) {
         progress = "Retrieving scientific publications";
         await beat();
         const search = await request(
-          "/api/research/search?q=" + encodeURIComponent(query),
+          "/research/search?q=" + encodeURIComponent(query),
         );
         sources = search.results;
         progress = "Analyzing retrieved publications";
@@ -168,7 +168,7 @@ async function processJob(job) {
       } else {
         result = await generateWritingDraft({ context, generate, progress: async (message) => { progress = message; await beat(); } });
       }
-      await request(`/api/runner/${job.id}/finish`, {
+      await request(`/runner/${job.id}/finish`, {
         claimToken: job.claimToken,
         result,
         ...(sources ? { sources } : {}),
@@ -181,7 +181,7 @@ async function processJob(job) {
     } catch (e) {
       const message = e instanceof Error ? e.message : "Generation failed";
       console.error(message);
-      await request(`/api/runner/${job.id}/finish`, {
+      await request(`/runner/${job.id}/finish`, {
         claimToken: job.claimToken,
         error: message.slice(0, 1800),
       }).catch(() => {});
@@ -193,8 +193,8 @@ async function processJob(job) {
 let warned = false;
 await runJobPool({
   signal: shutdown.signal,
-  getConcurrency: async () => (await request("/api/settings/ai")).workerConcurrency ?? 3,
-  claim: async () => { const {job} = await request("/api/runner/claim", {}); warned = false; return job; },
+  getConcurrency: async () => (await request("/settings/ai")).workerConcurrency ?? 3,
+  claim: async () => { const {job} = await request("/runner/claim", {}); warned = false; return job; },
   process: processJob,
   onError: (error) => {
     if (!warned) console.error("Waiting for local API. " + (error instanceof Error ? error.message : "Connection failed"));

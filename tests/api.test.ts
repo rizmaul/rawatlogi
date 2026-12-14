@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import app from "../worker/index";
+import app from "../worker/rawatlogi/index";
 
 test("real D1: product → evidence → drafts → review invalidation and runner contracts", async () => {
   const mf = new Miniflare(
@@ -18,7 +18,7 @@ test("real D1: product → evidence → drafts → review invalidation and runne
   try {
     const db = await mf.getD1Database("DB");
     const sql = await readFile(
-      new URL("../migrations/0001_initial.sql", import.meta.url),
+      new URL("../migrations/rawatlogi/0001_initial.sql", import.meta.url),
       "utf8",
     );
     for (const statement of sql
@@ -27,7 +27,7 @@ test("real D1: product → evidence → drafts → review invalidation and runne
       .filter(Boolean))
       await db.prepare(statement).run();
     const extra = await readFile(
-      new URL("../migrations/0002_sessions_settings.sql", import.meta.url),
+      new URL("../migrations/rawatlogi/0002_sessions_settings.sql", import.meta.url),
       "utf8",
     );
     for (const statement of extra

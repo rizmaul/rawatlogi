@@ -2,21 +2,21 @@
 
 **Classification: INTERNAL**
 
-Rawatlogi exposes every app action as MCP tools at `/mcp`, so an AI client such as Claude Code can do the research and writing while Rawatlogi stores and validates the results.
+Rawatlogi exposes every app action as MCP tools at `/mcp/rawatlogi`, so an AI client such as Claude Code can do the research and writing while Rawatlogi stores and validates the results.
 
-- Transport: MCP Streamable HTTP, stateless JSON responses (`POST /mcp`). `GET`/`DELETE` return 405.
+- Transport: MCP Streamable HTTP, stateless JSON responses (`POST /mcp/rawatlogi`). `GET`/`DELETE` return 405. The old `/mcp` path is a legacy alias for Rawatlogi.
 - Auth: `Authorization: Bearer <MCP_TOKEN>`. `npm run setup` generates `MCP_TOKEN` into ignored `.dev.vars`; it is never printed.
 - Every tool calls the existing `/api` routes internally, so validation is identical to the dashboard: approval rules, citation checks, affiliate-link/disclosure/length contract, and history protection.
-- Code: [worker/mcp.ts](../worker/mcp.ts) (tools), [worker/external-sessions.ts](../worker/external-sessions.ts) (saving AI-written sessions), [worker/auth.ts](../worker/auth.ts) (MCP token and local-host checks).
+- Code: [worker/rawatlogi/mcp.ts](../worker/rawatlogi/mcp.ts) (tools), [worker/rawatlogi/external-sessions.ts](../worker/rawatlogi/external-sessions.ts) (saving AI-written sessions), [worker/rawatlogi/auth.ts](../worker/rawatlogi/auth.ts) (MCP token and local-host checks).
 
 ## Connect Claude Code (local)
 
-The project already contains [.mcp.json](../.mcp.json), which registers `rawatlogi` for Claude Code sessions opened in this folder. Its `headersHelper` runs [scripts/mcp-headers.mjs](../scripts/mcp-headers.mjs), which reads `MCP_TOKEN` from `.dev.vars` at connect time. The token is never copied into any config, and token rotation needs no re-registration. Start the app with `npm run dev`, open `claude` in this folder, and approve the `rawatlogi` project server when prompted.
+The project already contains [.mcp.json](../.mcp.json), which registers `rawatlogi` (and the separate `starter` app) for Claude Code sessions opened in this folder. Its `headersHelper` runs [scripts/mcp-headers.mjs](../scripts/mcp-headers.mjs), which reads `MCP_TOKEN` from `.dev.vars` at connect time. The token is never copied into any config, and token rotation needs no re-registration. Start the app with `npm run dev`, open `claude` in this folder, and approve the `rawatlogi` project server when prompted.
 
 Alternative (user-wide, stores the token in your Claude Code user config): run this in PowerShell from the project folder. It reads the token without showing it:
 
 ```powershell
-$t = (Select-String -Path .dev.vars -Pattern '^MCP_TOKEN="?([^"]+)"?').Matches[0].Groups[1].Value; claude mcp add --transport http --scope user rawatlogi http://127.0.0.1:8787/mcp --header "Authorization: Bearer $t"
+$t = (Select-String -Path .dev.vars -Pattern '^MCP_TOKEN="?([^"]+)"?').Matches[0].Groups[1].Value; claude mcp add --transport http --scope user rawatlogi http://127.0.0.1:8787/mcp/rawatlogi --header "Authorization: Bearer $t"
 ```
 
 Check it with `claude mcp list`. Then ask Claude, for example: "Use Rawatlogi: research ceramide barrier evidence for the HANASUI product, then write an X and Threads draft."
@@ -44,6 +44,10 @@ The briefs include the prompts saved in Settings (writer, editor, voice, researc
 
 Deliberately not exposed: setting or removing the gateway API key, and the runner endpoints.
 
+## Starter app MCP
+
+The separate Starter app has its own MCP server at `/mcp/starter` (tools: `list_notes`, `create_note`, `update_note`, `delete_note`) with its own `STARTER_MCP_TOKEN`. Each token works only on its own endpoint. See [multi-app](multi-app.md).
+
 ## Safety notes
 
 - **Access control:** the MCP token grants full read/write access, including approving evidence, approving posts and deleting unpublished records. Treat it like a password and never commit it. Anyone holding it can change your data.
@@ -56,7 +60,7 @@ Deliberately not exposed: setting or removing the gateway API key, and the runne
 | | `APP_MODE=local` (`npm run dev`) | `APP_MODE=production` (`--env production`) |
 | --- | --- | --- |
 | Dashboard `/api/*` | loopback hosts only | public read/write access; no login required |
-| `/mcp` | loopback + bearer token | bearer token |
+| `/mcp/rawatlogi` | loopback + bearer token | bearer token |
 | Gateway generation and runner | available | blocked (400): use the MCP save tools |
 
 ## Deploying later (not done yet)
@@ -70,7 +74,7 @@ Nothing has been deployed. When you are ready:
    `npx wrangler secret put MCP_TOKEN --env production` (32+ random characters) and `npx wrangler secret put SETTINGS_ENCRYPTION_KEY --env production` (32 random bytes, base64).
 5. Disable any Cloudflare Access rules protecting the Worker or hostname. The production dashboard and API are public; `/mcp` still requires its bearer token.
 6. `npm run deploy:prod`. It builds, applies D1 migrations remotely and deploys the `production` environment. `npm run deploy` is disabled on purpose.
-7. Connect Claude Code to `https://<your-worker-host>/mcp` with the production token.
+7. Connect Claude Code to `https://<your-worker-host>/mcp/rawatlogi` with the production token.
 
 `npx wrangler deploy --dry-run --env production` bundles successfully today, with placeholder values.
 

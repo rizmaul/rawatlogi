@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { catalogPage } from "../src/lib/catalog";
+import { catalogPage } from "../src/apps/rawatlogi/lib/catalog";
 import { productSchema, type RecordItem, type Product } from "../shared/model";
 test("product chooser paginates search matches and clamps empty/out-of-range pages", () => {
   const products: RecordItem<Product>[] = Array.from(

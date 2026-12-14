@@ -35,5 +35,5 @@ run("api", "node_modules/wrangler/bin/wrangler.js", [
 ]);
 run("web", "node_modules/vite/bin/vite.js", ["--host", "127.0.0.1"]);
 console.log(
-  "Rawatlogi dashboard: http://127.0.0.1:5173 — close this process to stop the app.",
+  "Apps: http://127.0.0.1:5173 (Rawatlogi at /rawatlogi, Starter at /starter) — close this process to stop.",
 );

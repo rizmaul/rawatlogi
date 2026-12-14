@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import app from "../worker/index";
+import app from "../worker/rawatlogi/index";
 import { defaultAPIConfig } from "../shared/ai";
 test("encrypted settings, generated topics, independent session lifecycle and source validation", async () => {
   const mf = new Miniflare(
@@ -19,7 +19,7 @@ test("encrypted settings, generated topics, independent session lifecycle and so
     for (const file of ["0001_initial.sql", "0002_sessions_settings.sql"])
       for (const statement of (
         await readFile(
-          new URL("../migrations/" + file, import.meta.url),
+          new URL("../migrations/rawatlogi/" + file, import.meta.url),
           "utf8",
         )
       )

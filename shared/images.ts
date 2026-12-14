@@ -23,5 +23,5 @@ export function imageContentType(
   return null;
 }
 export function imageUrl(id: string) {
-  return "/api/images/" + encodeURIComponent(id);
+  return "/api/rawatlogi/images/" + encodeURIComponent(id);
 }

@@ -10,7 +10,7 @@ npm run setup
 npm run dev
 ```
 
-Setup preserves current D1 records and applies pending SQL migrations. It creates `LOCAL_RUNNER_TOKEN` and `SETTINGS_ENCRYPTION_KEY` in ignored `.dev.vars`. Dev starts Vite on 5173 and the local Worker on 8787. `npm run runner` starts the local job runner separately. Restart it after editing runner source.
+Setup preserves current D1 records and applies pending SQL migrations. It creates `LOCAL_RUNNER_TOKEN`, `SETTINGS_ENCRYPTION_KEY`, `MCP_TOKEN` and `STARTER_MCP_TOKEN` in ignored `.dev.vars`, and migrates each app's own local database (`RAWATLOGI_DB`, `STARTER_DB`). The app picker is at http://127.0.0.1:5173, with Rawatlogi at `/rawatlogi` and Starter at `/starter`. Dev starts Vite on 5173 and the local Worker on 8787. `npm run runner` starts the local job runner separately. Restart it after editing runner source.
 
 ## API settings
 
@@ -37,7 +37,7 @@ The API request timeout is nine minutes. Heartbeats refresh job ownership. Work 
 
 ## Images and backup
 
-Product forms accept JPEG, PNG, or WebP up to 5 MB. Images use the local `BUCKET` R2 binding; product records retain UUID references. Save product commits the selected image. Unreferenced temporary files are cleaned up when the editor closes; images referenced by saved products are retained.
+Product forms accept JPEG, PNG, or WebP up to 5 MB. Images use the local `RAWATLOGI_BUCKET` R2 binding; product records retain UUID references. Save product commits the selected image. Unreferenced temporary files are cleaned up when the editor closes; images referenced by saved products are retained.
 
 JSON export version 2 includes products/evidence/posts, jobs, and sessions. It excludes API settings, credentials, and image bytes. Back up `.wrangler/state` and `.dev.vars` together for complete local recovery. Losing the encryption key prevents decrypting saved credentials. There is no restore/import UI yet.
 

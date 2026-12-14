@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import app from "../worker/index";
+import app from "../worker/rawatlogi/index";
 import { defaultAPIConfig } from "../shared/ai";
 import { cleanPromptOverrides, defaultPrompts, taskInstructions } from "../shared/prompts";
 
@@ -28,7 +28,7 @@ test("saved prompts survive API settings saves and reach the runner only", async
   try {
     const db = await mf.getD1Database("DB");
     for (const file of ["0001_initial.sql", "0002_sessions_settings.sql"])
-      for (const statement of (await readFile(new URL("../migrations/" + file, import.meta.url), "utf8"))
+      for (const statement of (await readFile(new URL("../migrations/rawatlogi/" + file, import.meta.url), "utf8"))
         .split(";")
         .map((s) => s.trim())
         .filter(Boolean))

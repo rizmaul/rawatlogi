@@ -13,20 +13,26 @@ const real = (value) =>
   typeof value === "string" && value.length > 0 && !/REPLACE/i.test(value);
 if (prod?.vars?.APP_MODE !== "production")
   errors.push("APP_MODE must be production");
-const db = prod?.d1_databases?.find((binding) => binding.binding === "DB");
-if (
-  !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
-    db?.database_id ?? "",
-  ) ||
-  /^0{8}-/.test(db?.database_id ?? "")
-)
-  errors.push("Set production DB database_id to the provisioned D1 UUID");
-if (
-  !prod?.r2_buckets?.some(
-    (binding) => binding.binding === "BUCKET" && real(binding.bucket_name),
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+// Every app needs its own provisioned database and bucket.
+for (const [app, dbBinding, bucketBinding] of [
+  ["Rawatlogi", "RAWATLOGI_DB", "RAWATLOGI_BUCKET"],
+  ["Starter", "STARTER_DB", "STARTER_BUCKET"],
+]) {
+  const db = prod?.d1_databases?.find((binding) => binding.binding === dbBinding);
+  const id = db?.database_id ?? "";
+  if (!uuid.test(id) || /^0{8}-/.test(id))
+    errors.push(`${app}: set production ${dbBinding} database_id to the provisioned D1 UUID`);
+  if (
+    !prod?.r2_buckets?.some(
+      (binding) => binding.binding === bucketBinding && real(binding.bucket_name),
+    )
   )
-)
-  errors.push("Set production BUCKET bucket_name");
+    errors.push(`${app}: set production ${bucketBinding} bucket_name`);
+}
+const ids = (prod?.d1_databases ?? []).map((binding) => binding.database_id);
+if (new Set(ids).size !== ids.length)
+  errors.push("Each app must use a different D1 database");
 if (errors.length) {
   console.error(
     "Production configuration is incomplete:\n" +

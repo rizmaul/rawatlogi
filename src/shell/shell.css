@@ -1,0 +1,196 @@
+/* Shared shell: app picker and app switcher. Every rule is scoped to .shell-* classes so it
+   never restyles an app; apps keep their own fonts, colors and resets. */
+.shell-switcher,
+.shell-picker {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.shell-switcher {
+  position: relative;
+  display: inline-block;
+}
+.shell-switcher-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  background: rgba(255, 255, 255, 0.7);
+  color: #1f2328;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.shell-dark .shell-switcher-button {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3f4f6;
+}
+.shell-switcher-button:hover {
+  border-color: rgba(0, 0, 0, 0.3);
+}
+.shell-dark .shell-switcher-button:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.shell-switcher-button:focus-visible,
+.shell-menu-item:focus-visible,
+.shell-tile:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.shell-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+.shell-menu {
+  position: absolute;
+  z-index: 1000;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 290px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid #d0d7de;
+  background: #fff;
+  color: #1f2328;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+.shell-dark .shell-menu {
+  left: auto;
+  right: 0;
+}
+.shell-menu-title {
+  padding: 6px 8px 4px;
+  color: #59636e;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.shell-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 7px;
+  color: inherit;
+  text-decoration: none;
+}
+.shell-menu-item:hover {
+  background: #f3f4f6;
+}
+.shell-menu-item[aria-current] {
+  background: #eef2ff;
+}
+.shell-menu-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.shell-menu-text small {
+  color: #59636e;
+}
+.shell-menu-all {
+  margin-top: 4px;
+  border-top: 1px solid #eaeef2;
+  border-radius: 0 0 7px 7px;
+  color: #59636e;
+}
+
+/* App picker (home page) */
+.shell-picker {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 56px 24px;
+  background: #f6f8fa;
+  color: #1f2328;
+}
+.shell-picker *,
+.shell-picker *::before,
+.shell-picker *::after {
+  box-sizing: border-box;
+}
+.shell-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 760px;
+  margin: 0 auto 28px;
+}
+.shell-picker-head h1 {
+  margin: 0;
+  font-size: 24px;
+}
+.shell-picker-head p {
+  margin: 4px 0 0;
+  color: #59636e;
+  font-size: 14px;
+}
+.shell-picker-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: #1f2328;
+  color: #fff;
+}
+.shell-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.shell-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid #d0d7de;
+  border-top: 4px solid var(--app-color);
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+.shell-tile:hover {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+}
+.shell-tile-badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--app-color);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+}
+.shell-tile-text {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+}
+.shell-tile-text strong {
+  font-size: 16px;
+}
+.shell-tile-text small {
+  color: #59636e;
+  font-size: 13px;
+}
+.shell-tile-text code {
+  color: #59636e;
+  font-size: 12px;
+}

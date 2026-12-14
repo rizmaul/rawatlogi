@@ -9,30 +9,42 @@
 		"not_found_handling": "single-page-application",
 		"run_worker_first": [
 			"/api/*",
-			"/mcp"
+			"/mcp",
+			"/mcp/*"
 		],
 	},
+	// Each app has its own database and bucket. Only the dispatcher (worker/index.ts) sees all
+	// bindings; it hands each app just its own. Local data lives in .wrangler/state.
 	"d1_databases": [
 		{
-			"binding": "DB",
+			"binding": "RAWATLOGI_DB",
 			"database_name": "affiliate-studio",
 			"database_id": "00000000-0000-0000-0000-000000000000",
-			"migrations_dir": "migrations",
+			"migrations_dir": "migrations/rawatlogi",
 		},
-
+		{
+			"binding": "STARTER_DB",
+			"database_name": "starter",
+			"database_id": "00000000-0000-0000-0000-000000000001",
+			"migrations_dir": "migrations/starter",
+		},
 	],
 	"vars": {
 		"APP_MODE": "local"
 	},
 	"r2_buckets": [
 		{
-			"binding": "BUCKET",
+			"binding": "RAWATLOGI_BUCKET",
 			"bucket_name": "rawatlogi-product-images"
+		},
+		{
+			"binding": "STARTER_BUCKET",
+			"bucket_name": "starter-files"
 		},
 	],
 	// Cloud deployment (not deployed yet). See docs/cloudflare-deployment.md.
 	// Fill in database_id, set secrets with
-	// `wrangler secret put MCP_TOKEN --env production` (and SETTINGS_ENCRYPTION_KEY),
+	// `wrangler secret put MCP_TOKEN --env production` (and SETTINGS_ENCRYPTION_KEY, STARTER_MCP_TOKEN),
 	// then `npm run deploy:prod`.
 	"env": {
 		"production": {
@@ -42,16 +54,28 @@
 			},
 			"d1_databases": [
 				{
-					"binding": "DB",
+					"binding": "RAWATLOGI_DB",
 					"database_name": "rawatlogi-prod",
 					"database_id": "356af91d-5787-4d62-a69e-d8160ac3ab26",
-					"migrations_dir": "migrations",
+					"migrations_dir": "migrations/rawatlogi",
+				},
+				{
+					// Not provisioned yet: run `npx wrangler d1 create starter-prod` and paste its ID here.
+					"binding": "STARTER_DB",
+					"database_name": "starter-prod",
+					"database_id": "00000000-0000-0000-0000-000000000000",
+					"migrations_dir": "migrations/starter",
 				},
 			],
 			"r2_buckets": [
 				{
-					"binding": "BUCKET",
+					"binding": "RAWATLOGI_BUCKET",
 					"bucket_name": "rawatlogi-prod-images"
+				},
+				{
+					// Not provisioned yet: run `npx wrangler r2 bucket create starter-prod-files`.
+					"binding": "STARTER_BUCKET",
+					"bucket_name": "starter-prod-files"
 				},
 			],
 		},

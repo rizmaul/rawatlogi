@@ -1,5 +1,7 @@
 # Architecture and data reference
 
+Rawatlogi is one of several apps on this site; see [multi-app](multi-app.md) for how apps are separated. Its pages live under `/rawatlogi`, its API under `/api/rawatlogi`, and its bindings are `RAWATLOGI_DB` and `RAWATLOGI_BUCKET`.
+
 Rawatlogi uses React/TypeScript/Vite for the UI, Hono on Cloudflare Workers for the backend, D1 for structured data, R2 for uploaded product images, and a separate Node 24 API worker for generation.
 
 ```mermaid
@@ -16,17 +18,17 @@ The worker reads credentials through a runner-authenticated endpoint. The server
 
 ## Source ownership
 
-- `src/pages`: main library/studio, new-session planners, session detail, catalog, calendar, settings.
-- `src/components/ProductGallery.tsx`: image/name selection, search, pagination.
-- `src/components/TopicPlanner.tsx`: guidance, generated suggestions, manual/editable topics, batch start.
-- `src/components/SessionList.tsx`: independent session status/progress cards.
-- `src/components/APISettings.tsx`: redacted settings and asynchronous connectivity test.
-- `src/hooks/useWorkspace.tsx`: shared state, persistence actions, polling.
-- `src/hooks/useRoute.ts` and `src/lib/routes.ts`: addressable paths and browser history.
-- `src/lib/catalog.ts`: pure filtering/pagination.
-- `worker/index.ts`: records, image uploads, jobs, protected runner claims/completion.
-- `worker/session-routes.ts`: settings, topic/session API, heartbeat, specialized completion.
-- `worker/ai-settings.ts`: encrypted credential storage.
+- `src/apps/rawatlogi/pages`: main library/studio, new-session planners, session detail, catalog, calendar, settings.
+- `src/apps/rawatlogi/components/ProductGallery.tsx`: image/name selection, search, pagination.
+- `src/apps/rawatlogi/components/TopicPlanner.tsx`: guidance, generated suggestions, manual/editable topics, batch start.
+- `src/apps/rawatlogi/components/SessionList.tsx`: independent session status/progress cards.
+- `src/apps/rawatlogi/components/APISettings.tsx`: redacted settings and asynchronous connectivity test.
+- `src/apps/rawatlogi/hooks/useWorkspace.tsx`: shared state, persistence actions, polling.
+- `src/apps/rawatlogi/hooks/useRoute.ts` and `src/apps/rawatlogi/lib/routes.ts`: addressable paths and browser history.
+- `src/apps/rawatlogi/lib/catalog.ts`: pure filtering/pagination.
+- `worker/rawatlogi/index.ts`: records, image uploads, jobs, protected runner claims/completion.
+- `worker/rawatlogi/session-routes.ts`: settings, topic/session API, heartbeat, specialized completion.
+- `worker/rawatlogi/ai-settings.ts`: encrypted credential storage.
 - `shared/ai.ts`: Responses/Chat protocol adapter, final-output extraction, sanitized errors.
 - `shared/sessions.ts`: topic/report/session contracts.
 - `scripts/api-runner.mjs` and `scripts/ai-tasks.mjs`: orchestration and task instructions/JSON schemas.

@@ -32,5 +32,5 @@ test("existing products remain valid without an image; storage keys must be UUID
     productSchema.safeParse({ ...p, imageId: "../other-file" }).success,
     false,
   );
-  assert.equal(imageUrl("abc"), "/api/images/abc");
+  assert.equal(imageUrl("abc"), "/api/rawatlogi/images/abc");
 });

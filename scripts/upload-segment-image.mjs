@@ -1,7 +1,7 @@
 // Attach a PNG/JPEG/WebP to one segment of a Rawatlogi post through the MCP endpoint,
 // without passing the image bytes through the AI's context.
 // Usage: node scripts/upload-segment-image.mjs <postId> <segmentIndex> <image file>
-// Env: RAWATLOGI_MCP_URL (default http://127.0.0.1:8787/mcp), RAWATLOGI_MCP_TOKEN (default: MCP_TOKEN in .dev.vars).
+// Env: RAWATLOGI_MCP_URL (default http://127.0.0.1:8787/mcp/rawatlogi), RAWATLOGI_MCP_TOKEN (default: MCP_TOKEN in .dev.vars).
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,7 @@ if (!postId || index === undefined || !file) {
   process.exit(2);
 }
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const url = process.env.RAWATLOGI_MCP_URL || "http://127.0.0.1:8787/mcp";
+const url = process.env.RAWATLOGI_MCP_URL || "http://127.0.0.1:8787/mcp/rawatlogi";
 let token = process.env.RAWATLOGI_MCP_TOKEN;
 if (!token) {
   const vars = readFileSync(resolve(root, ".dev.vars"), "utf8");

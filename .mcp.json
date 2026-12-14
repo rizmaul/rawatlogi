@@ -2,8 +2,13 @@
   "mcpServers": {
     "rawatlogi": {
       "type": "http",
-      "url": "http://127.0.0.1:8787/mcp",
-      "headersHelper": "node scripts/mcp-headers.mjs"
+      "url": "http://127.0.0.1:8787/mcp/rawatlogi",
+      "headersHelper": "node scripts/mcp-headers.mjs MCP_TOKEN"
+    },
+    "starter": {
+      "type": "http",
+      "url": "http://127.0.0.1:8787/mcp/starter",
+      "headersHelper": "node scripts/mcp-headers.mjs STARTER_MCP_TOKEN"
     }
   }
 }

@@ -19,7 +19,7 @@ Use Node 24 and run commands from the repository root.
    ```
 
    R2 must be enabled on the account. Copy the returned D1 UUID into `env.production.d1_databases[0].database_id` in `wrangler.jsonc`. Resource names must match that configuration. Keep the local bindings separate.
-3. The production dashboard and API are public: anyone can read and modify workspace data without signing in. Disable or delete any Cloudflare Access rules still protecting the Worker or hostname; this deployment does not remove Cloudflare account policies. `/mcp` continues to require `MCP_TOKEN`.
+3. The production dashboard and API are public: anyone can read and modify workspace data without signing in. Disable or delete any Cloudflare Access rules still protecting the Worker or hostname; this deployment does not remove Cloudflare account policies. `/mcp/rawatlogi` continues to require `MCP_TOKEN`, and `/mcp/starter` requires `STARTER_MCP_TOKEN`. Starter needs its own D1 database, R2 bucket and secret before the first deploy; see [multi-app](multi-app.md#production).
 4. Set production secrets using Wrangler's interactive prompts:
 
    ```powershell

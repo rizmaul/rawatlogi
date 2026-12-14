@@ -53,9 +53,11 @@ Opening **Review & link** creates an unreviewed evidence form. It does not appro
 
 ## Development source map
 
-`src/pages/NewSessionPage.tsx` composes `ProductGallery` and `TopicPlanner`. `SessionList` links to `src/pages/SessionPage.tsx`. `APISettings` owns the settings form. Pure catalog pagination is in `src/lib/catalog.ts`.
+All endpoints below are served under `/api/rawatlogi` (for example `GET /api/rawatlogi/sessions`). Unprefixed `/api/*` remains a legacy alias.
 
-The backend routes live in `worker/session-routes.ts`; encryption is in `worker/ai-settings.ts`; provider request/response compatibility is in `shared/ai.ts`. `scripts/api-runner.mjs` orchestrates tasks defined by `scripts/ai-tasks.mjs`. Session schemas are in `shared/sessions.ts`.
+`src/apps/rawatlogi/pages/NewSessionPage.tsx` composes `ProductGallery` and `TopicPlanner`. `SessionList` links to `src/apps/rawatlogi/pages/SessionPage.tsx`. `APISettings` owns the settings form. Pure catalog pagination is in `src/apps/rawatlogi/lib/catalog.ts`.
+
+The backend routes live in `worker/rawatlogi/session-routes.ts`; encryption is in `worker/rawatlogi/ai-settings.ts`; provider request/response compatibility is in `shared/ai.ts`. `scripts/api-runner.mjs` orchestrates tasks defined by `scripts/ai-tasks.mjs`. Session schemas are in `shared/sessions.ts`.
 
 ## New endpoints
 

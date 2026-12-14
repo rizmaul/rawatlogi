@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import app from "../worker/index";
+import app from "../worker/rawatlogi/index";
 
 const TOKEN = "t".repeat(40);
 async function setup(mode = "local", extra: Record<string, unknown> = {}) {
@@ -18,7 +18,7 @@ async function setup(mode = "local", extra: Record<string, unknown> = {}) {
   );
   const db = await mf.getD1Database("DB");
   for (const file of ["0001_initial.sql", "0002_sessions_settings.sql"])
-    for (const statement of (await readFile(new URL("../migrations/" + file, import.meta.url), "utf8"))
+    for (const statement of (await readFile(new URL("../migrations/rawatlogi/" + file, import.meta.url), "utf8"))
       .split(";")
       .map((s) => s.trim())
       .filter(Boolean))

@@ -1,6 +1,9 @@
-# Rawatlogi
+# Rawatlogi (dan aplikasi lain)
 
-Studio konten affiliate berbasis bukti untuk X dan Threads, dengan katalog produk, foto, riset ilmiah, draf, dan kalender posting manual.
+Repositori ini menjalankan beberapa aplikasi terpisah di satu situs. Pilih aplikasi di `/` atau lewat pengalih aplikasi (app switcher). Setiap aplikasi punya halaman, API, database D1, bucket R2, endpoint MCP, dan token sendiri. Lihat [docs/multi-app.md](docs/multi-app.md).
+
+- **Rawatlogi** (`/rawatlogi`): studio konten affiliate berbasis bukti untuk X dan Threads, dengan katalog produk, foto, riset ilmiah, draf, dan kalender posting manual.
+- **Starter** (`/starter`): aplikasi kosong dengan contoh catatan, siap diisi fitur baru.
 
 ## Memulai
 
@@ -12,7 +15,7 @@ npm run setup
 npm run dev
 ```
 
-Gunakan Node 24. Dashboard: http://127.0.0.1:5173. API: http://127.0.0.1:8787. Setup menerapkan migrasi lokal tanpa menghapus data produk, serta membuat kunci enkripsi di `.dev.vars` yang diabaikan Git.
+Gunakan Node 24. Pemilih aplikasi: http://127.0.0.1:5173 (Rawatlogi di `/rawatlogi`, Starter di `/starter`). API: http://127.0.0.1:8787/api/rawatlogi dan `/api/starter`. Setup menerapkan migrasi lokal tanpa menghapus data produk, serta membuat kunci enkripsi dan token MCP tiap aplikasi di `.dev.vars` yang diabaikan Git.
 
 ## Alur riset dan penulisan
 
@@ -36,6 +39,7 @@ Generasi tidak lagi memakai Codex CLI atau login ChatGPT. Konfigurasi Codex glob
 
 ## Dokumentasi
 
+- [Multiple apps: isolation, switching, adding an app](docs/multi-app.md)
 - [Cloudflare deployment and Git setup](docs/cloudflare-deployment.md)
 - [Panduan lengkap API dan sesi](docs/api-sessions.md)
 - [Alur riset dan penulisan](docs/workflow.md)
@@ -48,7 +52,7 @@ Generasi tidak lagi memakai Codex CLI atau login ChatGPT. Konfigurasi Codex glob
 
 `npm run build` memeriksa sintaks worker, TypeScript, dan build UI. `npm test` mencakup kontrak provider, enkripsi settings, sesi dengan D1 terisolasi, penyimpanan gambar, routing, paginasi, dan aturan tinjauan klaim.
 
-Semua aksi tersedia sebagai MCP tools di `/mcp` (bearer token di `.dev.vars`), lihat [docs/mcp.md](docs/mcp.md). Pada `--env production`, dashboard dan API bersifat publik tanpa login; `/mcp` tetap memerlukan bearer token. Link localhost tidak dapat dibagikan ke komputer lain. Worker harus berjalan agar antrean diproses. Riset mengambil publikasi nyata dari Europe PMC/PubMed; fallback PubMed dapat hanya menyediakan metadata, yang ditandai jelas. Tidak ada scraping Shopee, posting otomatis, atau pembuatan gambar AI.
+Semua aksi Rawatlogi tersedia sebagai MCP tools di `/mcp/rawatlogi` (bearer token `MCP_TOKEN` di `.dev.vars`; Starter memakai `/mcp/starter` dan `STARTER_MCP_TOKEN`), lihat [docs/mcp.md](docs/mcp.md). Pada `--env production`, dashboard dan API bersifat publik tanpa login; `/mcp` tetap memerlukan bearer token. Link localhost tidak dapat dibagikan ke komputer lain. Worker harus berjalan agar antrean diproses. Riset mengambil publikasi nyata dari Europe PMC/PubMed; fallback PubMed dapat hanya menyediakan metadata, yang ditandai jelas. Tidak ada scraping Shopee, posting otomatis, atau pembuatan gambar AI.
 
 Ekspor JSON versi 2 mencakup record, jobs, dan sesi; tidak mencakup key, pengaturan API, atau berkas gambar. Simpan state Wrangler dan `.dev.vars` untuk backup lengkap. UI restore belum tersedia.
 
