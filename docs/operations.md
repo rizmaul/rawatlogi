@@ -10,7 +10,7 @@ npm run setup
 npm run dev
 ```
 
-Setup preserves current D1 records and applies pending SQL migrations. It creates `LOCAL_RUNNER_TOKEN`, `SETTINGS_ENCRYPTION_KEY`, `MCP_TOKEN`, plus `COPYTHEIRSTYLE_MCP_TOKEN`, `COPYTHEIRSTYLE_RUNNER_TOKEN` and `COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY`, in ignored `.dev.vars`, and migrates each app's own local database (`RAWATLOGI_DB`, `COPYTHEIRSTYLE_DB`). The app picker is at http://127.0.0.1:5173, with Rawatlogi at `/rawatlogi` and Copy Their Style at `/copytheirstyle`. Dev starts Vite on 5173 and the local Worker on 8787. `npm run runner` starts Rawatlogi's local job runner and `npm run runner:style` starts Copy Their Style's. Restart it after editing runner source.
+Setup preserves current D1 records and applies pending SQL migrations. It creates `MCP_TOKEN` and `COPYTHEIRSTYLE_MCP_TOKEN` in ignored `.dev.vars`, and migrates each app's own local database (`RAWATLOGI_DB`, `COPYTHEIRSTYLE_DB`). The app picker is at http://127.0.0.1:5173, with Rawatlogi at `/rawatlogi` and Copy Their Style at `/copytheirstyle`. Dev starts Vite on 5173 and the local Worker on 8787. Neither app runs AI or a job runner; your LLM works through each app's MCP endpoint.
 
 ## API settings
 

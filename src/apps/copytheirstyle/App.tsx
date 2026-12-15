@@ -9,8 +9,6 @@ import { ProductsPage, ProductPage } from "./pages/ProductsPage";
 import { LooksPage } from "./pages/LooksPage";
 import { LookPage } from "./pages/LookPage";
 import { StudioPage } from "./pages/StudioPage";
-import { NewSessionPage } from "./pages/NewSessionPage";
-import { SessionPage } from "./pages/SessionPage";
 import { PostPage } from "./pages/PostPage";
 import { CalendarPage } from "./pages/CalendarPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -26,8 +24,6 @@ const NAV = [
 const SECTION: Partial<Record<Route["page"], (typeof NAV)[number][0]>> = {
   product: "products",
   look: "looks",
-  newSession: "studio",
-  session: "studio",
   post: "studio",
 };
 
@@ -46,10 +42,6 @@ function Page({ ws }: { ws: Workspace }) {
       return <LookPage key={r.id} ws={ws} id={r.id} />;
     case "studio":
       return <StudioPage ws={ws} />;
-    case "newSession":
-      return <NewSessionPage key={r.kind + r.lookId + r.productId} ws={ws} route={r} />;
-    case "session":
-      return <SessionPage ws={ws} id={r.id} />;
     case "post":
       return <PostPage key={r.id} ws={ws} route={r} />;
     case "calendar":

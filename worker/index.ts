@@ -1,7 +1,7 @@
 // Multi-app dispatcher. Each app is a separate Hono worker with its own bindings:
 //   /api/rawatlogi/*  /mcp/rawatlogi  -> worker/rawatlogi (RAWATLOGI_DB, RAWATLOGI_BUCKET, MCP_TOKEN, ...)
 //   /api/copytheirstyle/*  /mcp/copytheirstyle -> worker/copytheirstyle (COPYTHEIRSTYLE_DB, COPYTHEIRSTYLE_BUCKET,
-//                                                  COPYTHEIRSTYLE_MCP_TOKEN, COPYTHEIRSTYLE_RUNNER_TOKEN, ...)
+//                                                  COPYTHEIRSTYLE_MCP_TOKEN)
 // An app only receives its own bindings, so it cannot read another app's database, bucket or secrets.
 // Legacy unprefixed /api/* and /mcp still reach Rawatlogi so older runners, MCP registrations and
 // stored image URLs keep working. Everything else is the shared single-page UI.
@@ -18,9 +18,6 @@ export type Env = {
   // Copy Their Style
   COPYTHEIRSTYLE_DB: D1Database;
   COPYTHEIRSTYLE_BUCKET?: R2Bucket;
-  COPYTHEIRSTYLE_RUNNER_TOKEN?: string;
-  COPYTHEIRSTYLE_OPENAI_API_KEY?: string;
-  COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY?: string;
   COPYTHEIRSTYLE_MCP_TOKEN?: string;
 };
 
@@ -46,9 +43,6 @@ export const APPS: Record<"rawatlogi" | "copytheirstyle", Mounted> = {
       APP_MODE: e.APP_MODE,
       DB: e.COPYTHEIRSTYLE_DB,
       BUCKET: e.COPYTHEIRSTYLE_BUCKET,
-      LOCAL_RUNNER_TOKEN: e.COPYTHEIRSTYLE_RUNNER_TOKEN,
-      OPENAI_API_KEY: e.COPYTHEIRSTYLE_OPENAI_API_KEY,
-      SETTINGS_ENCRYPTION_KEY: e.COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY,
       MCP_TOKEN: e.COPYTHEIRSTYLE_MCP_TOKEN,
     }),
   },

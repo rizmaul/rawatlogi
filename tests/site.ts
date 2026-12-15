@@ -6,7 +6,6 @@ import site from "../worker/index";
 export const json = async (r: Response | Promise<Response>): Promise<any> => (await r).json();
 export const RAWATLOGI_TOKEN = "r".repeat(40);
 export const STYLE_TOKEN = "c".repeat(40);
-export const STYLE_RUNNER = "w".repeat(64);
 
 async function migrate(db: D1Database, dir: string) {
   const folder = new URL(`../migrations/${dir}/`, import.meta.url);
@@ -44,8 +43,6 @@ export async function setup() {
     MCP_TOKEN: RAWATLOGI_TOKEN,
     COPYTHEIRSTYLE_DB: styleDb,
     COPYTHEIRSTYLE_BUCKET: await mf.getR2Bucket("COPYTHEIRSTYLE_BUCKET"),
-    COPYTHEIRSTYLE_RUNNER_TOKEN: STYLE_RUNNER,
-    COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64"),
     COPYTHEIRSTYLE_MCP_TOKEN: STYLE_TOKEN,
   };
   const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;

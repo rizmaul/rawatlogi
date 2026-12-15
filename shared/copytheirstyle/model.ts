@@ -136,23 +136,6 @@ export type Product = z.infer<typeof productSchema>;
 export type Piece = z.infer<typeof pieceSchema>;
 export type Look = z.infer<typeof lookSchema>;
 export type Post = z.infer<typeof postSchema>;
-export type Job = {
-  id: string;
-  status: "queued" | "running" | "completed" | "failed";
-  createdAt: string;
-  updatedAt: string;
-  error: string | null;
-  result: string | null;
-  payload: {
-    productId?: string;
-    lookId?: string;
-    angle: string;
-    kind?: "questions" | "styling" | "writing" | "connection-test";
-    purpose?: "styling" | "writing";
-    guidance?: string;
-    sessionId?: string;
-  };
-};
 
 const LIMITS: Record<Platform, number> = { x: 280, threads: 500, facebook: 2000, pinterest: 500, tiktok: 2200 };
 export function limitFor(platform: Platform) {

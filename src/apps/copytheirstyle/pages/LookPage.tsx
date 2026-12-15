@@ -1,10 +1,10 @@
-import { ArrowDown, ArrowUp, Check, PenLine, Plus, Trash2, Wand2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { aestheticKeys, aesthetics, matchLevels } from "../../../../shared/copytheirstyle/brand";
 import { lookSchema, type Look, type Piece } from "../../../../shared/copytheirstyle/model";
 import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
-import { Empty, Field, ImagePicker, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
+import { AskLLM, Empty, Field, ImagePicker, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
 
 const blankLook: Look = {
   title: "",
@@ -57,7 +57,6 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
     if (record && (await ws.remove("look", record.id).catch(() => false))) ws.go({ page: "looks" });
   }
   const posts = record ? ws.state.posts.filter((p) => p.data.lookId === record.id) : [];
-  const sessions = record ? ws.state.sessions.filter((s) => s.lookId === record.id) : [];
   return (
     <form onSubmit={submit}>
       <div className="cts-page-head">
@@ -68,12 +67,18 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
         <div className="cts-actions">
           {record && (
             <>
-              <Link className="cts-btn secondary" to={{ page: "newSession", kind: "styling", lookId: record.id, productId: "" }} go={ws.go}>
-                <Wand2 size={15} /> Find pieces with AI
-              </Link>
-              <Link className="cts-btn secondary" to={{ page: "newSession", kind: "writing", lookId: record.id, productId: "" }} go={ws.go}>
-                <PenLine size={15} /> Write posts
-              </Link>
+              <AskLLM
+                label="Ask LLM to find pieces"
+                text={`Use the copytheirstyle MCP: call get_styling_brief for look ${record.id} ("${data.title}"), break it into pieces and match catalogue products, show me the result, then save the pieces I accept with update_look.`}
+                notify={ws.setNotice}
+                fail={ws.setError}
+              />
+              <AskLLM
+                label="Ask LLM to write posts"
+                text={`Use the copytheirstyle MCP: call get_writing_brief for look ${record.id} ("${data.title}"), write drafts for all five platforms following its guidelines and budgets, then call save_drafts with lookId ${record.id}.`}
+                notify={ws.setNotice}
+                fail={ws.setError}
+              />
             </>
           )}
           <button type="submit" className="cts-btn primary" disabled={ws.busy || uploading || (!!record && !dirty)}>
@@ -186,18 +191,9 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
           </label>
           {record && (
             <>
-              <h2 className="cts-gap">Sessions & posts</h2>
-              {sessions.length + posts.length === 0 && <p className="cts-muted">Nothing yet. Use "Find pieces with AI" or "Write posts".</p>}
+              <h2 className="cts-gap">Posts</h2>
+              {posts.length === 0 && <p className="cts-muted">No posts yet. Ask your LLM to write them, or write one yourself in Posts.</p>}
               <ul className="cts-plain">
-                {sessions.map((s) => (
-                  <li key={s.id} className="cts-row-inline">
-                    <Tag tone={s.kind === "styling" ? "sage" : "clay"}>{s.kind}</Tag>
-                    <Link to={{ page: "session", id: s.id }} go={ws.go}>
-                      {s.topic.title}
-                    </Link>
-                    <span className="cts-muted">{s.status.replace("_", " ")}</span>
-                  </li>
-                ))}
                 {posts.map((p) => (
                   <li key={p.id} className="cts-row-inline">
                     <PlatformBadge platform={p.data.platform} />

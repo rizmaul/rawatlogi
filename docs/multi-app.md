@@ -12,22 +12,24 @@ This repository hosts several separate apps behind one dev server and one Cloudf
 | MCP | `/mcp/rawatlogi` with `MCP_TOKEN` | `/mcp/copytheirstyle` with `COPYTHEIRSTYLE_MCP_TOKEN` |
 | D1 binding (local / production) | `RAWATLOGI_DB` (`affiliate-studio` / `rawatlogi-prod`) | `COPYTHEIRSTYLE_DB` (`copytheirstyle` / `copytheirstyle-prod`) |
 | R2 binding (local / production) | `RAWATLOGI_BUCKET` (`rawatlogi-product-images` / `rawatlogi-prod-images`) | `COPYTHEIRSTYLE_BUCKET` (`copytheirstyle-images` / `copytheirstyle-prod-images`) |
-| Other secrets | none (built-in AI removed; Claude drafts over MCP) | `COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY`, `COPYTHEIRSTYLE_RUNNER_TOKEN` |
+| Other secrets | none (built-in AI removed; Claude drafts over MCP) | none (no built-in AI; your LLM works over MCP) |
 | UI code | [src/apps/rawatlogi](../src/apps/rawatlogi) | [src/apps/copytheirstyle](../src/apps/copytheirstyle) |
 | Worker code | [worker/rawatlogi](../worker/rawatlogi) | [worker/copytheirstyle](../worker/copytheirstyle) |
 | Migrations | [migrations/rawatlogi](../migrations/rawatlogi) | [migrations/copytheirstyle](../migrations/copytheirstyle) |
 | Look | Sidebar, DM Sans/Manrope, green and cream | Top bar, Fraunces/Inter, clay, ink, paper and blush |
 
-Code that only Rawatlogi uses stays where it was: `shared/*.ts`, `scripts/*.mjs` (runner, prompts, image tools) and `brand/`. Copy Their Style keeps its own copies in `shared/copytheirstyle/` and `scripts/copytheirstyle/`; it only reuses generic helpers (URL and Jakarta-time parsing, `callAI`, the job pool).
+Code that only Rawatlogi uses stays where it was: `shared/*.ts`, `scripts/*.mjs` (runner, prompts, image tools) and `brand/`. Copy Their Style keeps its own code in `shared/copytheirstyle/`; it only reuses generic helpers (URL and Jakarta-time parsing, image type checks).
 
 ## Copy Their Style workflow
 
+Copy Their Style has no AI of its own, like Rawatlogi. All thinking happens in your own LLM, connected to `/mcp/copytheirstyle`; the app stores and validates. The dashboard loads its data once when opened and again after each change or when you press Refresh (no background polling).
+
 1. **Products**: add items from TikTok Shop, Shopee, Tokopedia, Lazada or another marketplace with their affiliate link, and tick that you checked the listing.
 2. **Looks**: describe an outfit to copy and list its pieces. Each piece links to a product as an *exact item* (needs a note on how it was confirmed) or *similar*. A look must be approved before posts can use it.
-3. **Find pieces with AI** (styling session): suggests catalogue products per piece plus marketplace search queries for missing ones. The AI cannot see photos, so it works from the written description.
-4. **Write posts** (writing session): one draft each for X, Threads, Facebook, Pinterest and TikTok. Only the linked products' affiliate URLs are allowed; TikTok and Pinterest captions carry no URLs (Pinterest uses the pin link, TikTok the yellow basket), and every post with products needs an *afiliasi* disclosure before approval.
+3. **Find pieces** (your LLM): `get_styling_brief` returns the look, the catalogue and the styling guidelines; the LLM saves the pieces you accept with `update_look`.
+4. **Write posts** (your LLM): `get_writing_brief` returns the products, guidelines and platform budgets; `save_drafts` creates one draft each for X, Threads, Facebook, Pinterest and TikTok. Only the linked products' affiliate URLs are allowed; TikTok and Pinterest captions carry no URLs (Pinterest uses the pin link, TikTok the yellow basket), and every post with products needs an *afiliasi* disclosure.
 
-AI jobs run through `npm run runner:style`, using the API key saved in Copy Their Style's own Settings.
+The look and product pages have "Ask LLM to…" buttons that copy a ready-made request naming these tools, to paste into your LLM.
 
 ## How isolation works
 
@@ -38,7 +40,7 @@ AI jobs run through `npm run runner:style`, using the API key saved in Copy Thei
 
 ## Local setup
 
-`npm run setup` creates any missing tokens in `.dev.vars`, including `COPYTHEIRSTYLE_MCP_TOKEN`, `COPYTHEIRSTYLE_RUNNER_TOKEN` and `COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY`, and applies each app's migrations to its own local database. `npm run dev` serves everything at http://127.0.0.1:5173.
+`npm run setup` creates any missing tokens in `.dev.vars`, including `COPYTHEIRSTYLE_MCP_TOKEN`, and applies each app's migrations to its own local database. `npm run dev` serves everything at http://127.0.0.1:5173.
 
 [.mcp.json](../.mcp.json) registers both `rawatlogi` and `copytheirstyle` MCP servers for Claude Code. Each one reads its own token through `scripts/mcp-headers.mjs <TOKEN_VAR>`.
 
@@ -56,10 +58,6 @@ npx wrangler r2 bucket create copytheirstyle-prod-images
 
 ```powershell
 npx wrangler secret put COPYTHEIRSTYLE_MCP_TOKEN --env production
-```
-
-```powershell
-npx wrangler secret put COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY --env production
 ```
 
 Then paste the new database ID into `env.production` → `COPYTHEIRSTYLE_DB` in `wrangler.jsonc`. As with Rawatlogi, Copy Their Style's production pages and API are public with no login (access-control risk); only its MCP endpoint needs a token.

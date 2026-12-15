@@ -7,9 +7,6 @@ export type StyleEnv = {
   APP_MODE: string;
   DB: D1Database;
   BUCKET?: R2Bucket;
-  LOCAL_RUNNER_TOKEN?: string;
-  OPENAI_API_KEY?: string;
-  SETTINGS_ENCRYPTION_KEY?: string;
   MCP_TOKEN?: string;
   // Set only by the MCP handler on internal sub-requests; never present on real requests.
   MCP_INTERNAL?: boolean;

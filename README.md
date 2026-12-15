@@ -15,7 +15,7 @@ npm run setup
 npm run dev
 ```
 
-Gunakan Node 24. Pemilih aplikasi: http://127.0.0.1:5173 (Rawatlogi di `/rawatlogi`, Copy Their Style di `/copytheirstyle`). API: http://127.0.0.1:8787/api/rawatlogi dan `/api/copytheirstyle`. Runner AI Copy Their Style terpisah: `npm run runner:style`. Setup menerapkan migrasi lokal tanpa menghapus data produk, serta membuat kunci enkripsi dan token MCP tiap aplikasi di `.dev.vars` yang diabaikan Git.
+Gunakan Node 24. Pemilih aplikasi: http://127.0.0.1:5173 (Rawatlogi di `/rawatlogi`, Copy Their Style di `/copytheirstyle`). API: http://127.0.0.1:8787/api/rawatlogi dan `/api/copytheirstyle`. Kedua aplikasi tidak punya AI bawaan: LLM pilihanmu bekerja lewat MCP. Setup menerapkan migrasi lokal tanpa menghapus data produk, serta membuat kunci enkripsi dan token MCP tiap aplikasi di `.dev.vars` yang diabaikan Git.
 
 ## Alur riset dan penulisan
 

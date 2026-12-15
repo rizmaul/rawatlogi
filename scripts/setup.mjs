@@ -18,13 +18,8 @@ if (!/^MCP_TOKEN=/m.test(readFileSync(".dev.vars", "utf8")))
 MCP_TOKEN="${randomBytes(32).toString("base64url")}"
 `,
   );
-// Copy Their Style's own secrets, separate from Rawatlogi's: MCP token (/mcp/copytheirstyle),
-// runner token and settings encryption key. Never printed.
-for (const [name, value] of [
-  ["COPYTHEIRSTYLE_MCP_TOKEN", () => randomBytes(32).toString("base64url")],
-  ["COPYTHEIRSTYLE_RUNNER_TOKEN", () => randomBytes(32).toString("hex")],
-  ["COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY", () => randomBytes(32).toString("base64")],
-])
+// Copy Their Style's own MCP token (/mcp/copytheirstyle), separate from Rawatlogi's. Never printed.
+for (const [name, value] of [["COPYTHEIRSTYLE_MCP_TOKEN", () => randomBytes(32).toString("base64url")]])
   if (!new RegExp(`^${name}=`, "m").test(readFileSync(".dev.vars", "utf8")))
     appendFileSync(".dev.vars", `\n${name}="${value()}"\n`);
 if (!existsSync("dist/index.html"))

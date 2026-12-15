@@ -789,46 +789,6 @@ body {
 .cts-piece-head input {
   font-weight: 600;
 }
-.cts-topic {
-  display: grid;
-  gap: 6px;
-  padding: 10px 0;
-  border-top: 1px solid var(--cts-line);
-}
-.cts-topic .cts-check {
-  margin: 0;
-  align-items: center;
-}
-.cts-topic .cts-btn.text {
-  justify-self: start;
-}
-.cts-prompt {
-  border: 1px solid var(--cts-line);
-  border-radius: 12px;
-  overflow: hidden;
-}
-.cts-prompt-toggle {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border: 0;
-  background: #fff;
-  text-align: left;
-  cursor: pointer;
-}
-.cts-prompt-toggle .cts-grow {
-  display: grid;
-}
-.cts-prompt-editor {
-  padding: 0 14px 12px;
-}
-.cts-prompt-editor textarea {
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 12.5px;
-  margin-bottom: 6px;
-}
 .cts-success {
   display: flex;
   align-items: center;

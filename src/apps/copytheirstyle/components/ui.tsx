@@ -1,4 +1,4 @@
-import { ImagePlus, Shirt, Trash2 } from "lucide-react";
+import { ImagePlus, Shirt, Sparkles, Trash2 } from "lucide-react";
 import { useRef, useState, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { platformLabels, type Platform } from "../../../../shared/copytheirstyle/model";
 import { href, imageUrl, uploadImage, type Route } from "../lib";
@@ -120,4 +120,21 @@ export function useCopy(notify: (s: string) => void, fail: (s: string) => void) 
       fail("Clipboard unavailable. Select and copy the text manually.");
     }
   };
+}
+
+/** Copies an instruction for the user's own LLM (connected to the copytheirstyle MCP). The app runs no AI. */
+export function AskLLM({ text, label, notify, fail }: { text: string; label: string; notify: (s: string) => void; fail: (s: string) => void }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify("Request copied. Paste it into your LLM (connected to the copytheirstyle MCP).");
+    } catch {
+      fail("Clipboard unavailable. Ask your LLM: " + text);
+    }
+  }
+  return (
+    <button type="button" className="cts-btn secondary" onClick={copy} title="Copies a request to paste into your own LLM">
+      <Sparkles size={15} aria-hidden /> {label}
+    </button>
+  );
 }

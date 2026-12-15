@@ -58,7 +58,7 @@ test("each MCP endpoint accepts only its own app's token", async () => {
     const style = await json(mcp("copytheirstyle", STYLE_TOKEN, "initialize", { protocolVersion: "2025-06-18" }));
     assert.equal(style.result.serverInfo.name, "copytheirstyle");
     const tools = (await json(mcp("copytheirstyle", STYLE_TOKEN, "tools/list"))).result.tools.map((t: { name: string }) => t.name);
-    for (const name of ["create_product", "create_look", "get_styling_brief", "save_styling_session", "get_writing_brief", "save_writing_session"])
+    for (const name of ["create_product", "create_look", "get_styling_brief", "get_writing_brief", "save_drafts"])
       assert.ok(tools.includes(name), name);
     assert.equal(tools.includes("search_publications"), false);
   } finally {

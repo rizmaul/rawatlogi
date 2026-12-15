@@ -50,7 +50,7 @@ Deliberately not exposed: setting or removing the gateway API key, and the runne
 
 ## Copy Their Style MCP
 
-Copy Their Style has its own MCP server at `/mcp/copytheirstyle` with its own `COPYTHEIRSTYLE_MCP_TOKEN`. Tools cover products, looks (with pieces), posts, images, styling and writing briefs (`get_styling_brief`, `save_styling_session`, `get_writing_brief`, `save_writing_session`), the calendar, sessions, prompts and export. Claude can save styling and writing sessions directly, so no API key is needed when working through MCP. Each token works only on its own endpoint. See [multi-app](multi-app.md).
+Copy Their Style has its own MCP server at `/mcp/copytheirstyle` with its own `COPYTHEIRSTYLE_MCP_TOKEN`. Tools cover products, looks (with pieces), posts, images, the styling, writing and image briefs (`get_styling_brief`, `get_writing_brief`, `get_image_brief`), `save_drafts` (one validated draft per platform through `POST /api/drafts`), the calendar and export. Like Rawatlogi there are no sessions, jobs, stored prompts or AI settings: the connected LLM does the thinking, applies styling with `update_look` and saves drafts with `save_drafts`. Each token works only on its own endpoint. See [multi-app](multi-app.md).
 
 ## Safety notes
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { json, setup, STYLE_RUNNER } from "./site";
+import { json, setup, STYLE_TOKEN } from "./site";
 import { writingContractIssues } from "../shared/copytheirstyle/writing";
 import { weightedLength } from "../shared/copytheirstyle/model";
 
@@ -105,13 +105,17 @@ test("posts accept only linked products' links and need approved inputs", async 
   }
 });
 
-test("MCP writing and styling sessions are validated and create one draft per platform", async () => {
+test("MCP briefs carry guidelines, save_drafts is validated and creates one draft per platform", async () => {
   const { mf, tool, a, b, look, send } = await seed();
   try {
     const brief = await tool("get_writing_brief", { lookId: look.id });
     assert.equal(brief.data.products.length, 2);
     assert.equal(brief.data.readyToSave, true);
-    const saved = await tool("save_writing_session", { lookId: look.id, topic: { title: "Copy the airport look" }, draft: draft() });
+    assert.match(brief.data.guidelines, /HONESTY RULES/);
+    const styling = await tool("get_styling_brief", { lookId: look.id });
+    assert.match(styling.data.guidelines, /exact/);
+    assert.match(styling.data.workflow, /update_look/);
+    const saved = await tool("save_drafts", { lookId: look.id, draft: draft() });
     assert.equal(saved.isError, false, saved.text);
     assert.equal(saved.data.postIds.length, 5);
     const posts = (await json(send(base + "/state", undefined, "GET"))).posts;
@@ -119,59 +123,35 @@ test("MCP writing and styling sessions are validated and create one draft per pl
     assert.equal(pin.data.linkUrl, A);
     assert.equal(pin.data.headline, "Outfit bandara simpel ala Korean style");
     assert.deepEqual(pin.data.productIds.sort(), [a, b].sort());
-    const bad = await tool("save_writing_session", { lookId: look.id, topic: { title: "Bad" }, draft: draft({ x: ["no link here"] }) });
+    assert.ok(posts.every((p: any) => p.data.status === "draft"), "saved drafts are never approved");
+    const bad = await tool("save_drafts", { lookId: look.id, draft: draft({ x: ["no link here"] }) });
     assert.equal(bad.isError, true);
     assert.match(bad.text, /Draft contract check failed/);
-    const styling = (over: Record<string, unknown>) =>
-      tool("save_styling_session", {
-        lookId: look.id,
-        topic: { title: "Find the sneakers" },
-        report: { summary: "Simpel.", pieces: [{ piece: "Sneakers", productIds: [], match: "none", note: "" }], shoppingList: [{ piece: "Sneakers", searchQuery: "sneakers putih wanita", why: "Belum ada" }], warnings: [], ...over },
-      });
-    assert.equal((await styling({})).isError, false);
-    const invented = await styling({ pieces: [{ piece: "Tas", productIds: ["not-in-catalogue"], match: "similar", note: "" }] });
-    assert.equal(invented.isError, true);
-    assert.match(invented.text, /not in the catalogue/);
+    const both = await tool("save_drafts", { lookId: look.id, productId: a, draft: draft() });
+    assert.equal(both.isError, true);
   } finally {
     await mf.dispose();
   }
 });
 
-test("the local runner flow queues, claims and finishes a writing session", async () => {
-  const { mf, send, look } = await seed();
+test("no AI generation: state has no jobs or sessions, and the old AI routes and tools are gone", async () => {
+  const { mf, mcp, send, look } = await seed();
   try {
-    const queue = () => send(base + "/sessions", { kind: "writing", lookId: look.id, topics: [{ title: "Copy the airport look" }] });
-    assert.match((await json(queue())).error, /Add an API key/);
-    const saved = await send(base + "/settings/ai", { baseUrl: "https://api.example.com/v1", model: "test-model", apiKey: "test-key-not-real" }, "PUT");
-    assert.equal(saved.status, 200);
-    assert.equal((await json(saved)).hasApiKey, true);
-    const queued = await queue();
-    assert.equal(queued.status, 202);
-    const auth = { Authorization: "Bearer " + STYLE_RUNNER };
-    assert.equal((await send(base + "/runner/claim", {}, "POST", { Authorization: "Bearer wrong" })).status, 401);
-    const { job } = await json(send(base + "/runner/claim", {}, "POST", auth));
-    assert.equal(job.payload.products.length, 2);
-    assert.equal(job.payload.look.id, look.id);
-    const config = await json(send(base + "/runner/config?purpose=content", undefined, "GET", auth));
-    assert.match(config.prompts.writing, /Copy Their Style/);
-    const finish = await json(send(`${base}/runner/${job.id}/finish`, { claimToken: job.claimToken, result: draft() }, "POST", auth));
-    assert.equal(finish.ok, true);
     const state = await json(send(base + "/state", undefined, "GET"));
-    assert.equal(state.posts.length, 5);
-    assert.equal(state.sessions[0].status, "completed");
-    assert.equal(state.jobs[0].payload.catalogue, undefined, "state does not echo job snapshots");
-  } finally {
-    await mf.dispose();
-  }
-});
-
-test("AI generation routes are local-only in production", async () => {
-  const { mf, env, send, look } = await seed();
-  try {
-    env.APP_MODE = "production";
-    const r = await send(base + "/sessions", { kind: "writing", lookId: look.id, topics: [{ title: "x".repeat(5) }] });
-    assert.equal(r.status, 400);
-    assert.match((await json(r)).error, /runs only in the local app/);
+    assert.deepEqual(Object.keys(state).sort(), ["looks", "posts", "products"]);
+    for (const [path, method] of [
+      ["/sessions", "POST"],
+      ["/sessions/external", "POST"],
+      ["/topics/generate", "POST"],
+      ["/settings/ai", "GET"],
+      ["/settings/prompts", "GET"],
+      ["/runner/claim", "POST"],
+    ] as const)
+      assert.equal((await send(base + path, method === "POST" ? { lookId: look.id } : undefined, method)).status, 404, path);
+    const listed = (await json(mcp("copytheirstyle", STYLE_TOKEN, "tools/list"))).result.tools.map((t: any) => t.name);
+    for (const removed of ["save_styling_session", "save_writing_session", "list_sessions", "get_session", "list_jobs", "queue_sessions", "queue_topic_suggestions", "retry_session", "get_prompts", "update_prompts", "get_ai_settings"])
+      assert.ok(!listed.includes(removed), removed);
+    assert.ok(listed.includes("save_drafts"));
   } finally {
     await mf.dispose();
   }

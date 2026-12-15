@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { categories, marketplaces, type Product, type RecordItem } from "../../../../shared/copytheirstyle/model";
 import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
-import { Empty, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
+import { AskLLM, Empty, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
 
 export function ProductRow({ ws, record: p }: { ws: Workspace; record: RecordItem<Product> }) {
   const looks = ws.state.looks.filter((l) => l.data.pieces.some((x) => x.productId === p.id)).length;
@@ -122,8 +122,14 @@ export function ProductPage({ ws, id }: { ws: Workspace; id: string }) {
           <button className="cts-btn secondary" onClick={() => ws.setProductModal({ record: p })}>
             <Pencil size={15} /> Edit
           </button>
-          <Link className="cts-btn primary" to={{ page: "newSession", kind: "writing", lookId: "", productId: id }} go={ws.go}>
-            <PenLine size={15} /> Write about it
+          <AskLLM
+            label="Ask LLM to write about it"
+            text={`Use the copytheirstyle MCP: call get_writing_brief for product ${id} ("${d.name}"), write drafts for all five platforms following its guidelines and budgets, then call save_drafts with productId ${id}.`}
+            notify={ws.setNotice}
+            fail={ws.setError}
+          />
+          <Link className="cts-btn primary" to={{ page: "post", id: "new", productId: id }} go={ws.go}>
+            <PenLine size={15} /> Write a post
           </Link>
         </div>
       </div>

@@ -14,7 +14,7 @@ flowchart LR
  RUN -->|Validated final results| API
 ```
 
-Rawatlogi no longer runs AI itself: Claude writes drafts over MCP and `worker/rawatlogi/drafts.ts` validates and saves them. The runner flow above now applies only to Copy Their Style (`npm run runner:style`). Its worker reads credentials through a runner-authenticated endpoint, and the server encrypts the stored API key with AES-GCM using `COPYTHEIRSTYLE_SETTINGS_ENCRYPTION_KEY` from ignored `.dev.vars`. Public settings expose only a configured flag. Secrets are excluded from job snapshots and workspace exports. No Codex process is spawned.
+Rawatlogi no longer runs AI itself: Claude writes drafts over MCP and `worker/rawatlogi/drafts.ts` validates and saves them. Copy Their Style works the same way: `worker/copytheirstyle/drafts.ts` saves drafts written by the user's LLM over MCP. The runner flow in the diagram above is historical; neither app runs it any more.
 
 ## Source ownership
 
@@ -25,7 +25,7 @@ Rawatlogi no longer runs AI itself: Claude writes drafts over MCP and `worker/ra
 - `src/apps/rawatlogi/lib/catalog.ts`: pure filtering/pagination.
 - `worker/rawatlogi/index.ts`: records and image uploads.
 - `worker/rawatlogi/drafts.ts`: validated draft saving (used by MCP).
-- Copy Their Style's AI pieces: `shared/copytheirstyle/ai.ts` (protocol adapter), `worker/copytheirstyle/sessions.ts` and `ai-settings.ts`, `scripts/copytheirstyle/runner.mjs`.
+- Copy Their Style: `worker/copytheirstyle/drafts.ts` (validated draft saving) and `shared/copytheirstyle/guidelines.ts` (fixed rules returned in MCP briefs).
 
 ## Data model
 

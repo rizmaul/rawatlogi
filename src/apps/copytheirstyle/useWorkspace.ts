@@ -8,9 +8,7 @@ const TITLES: Record<Route["page"], string> = {
   product: "Product",
   looks: "Looks",
   look: "Look",
-  studio: "Sessions & posts",
-  newSession: "New session",
-  session: "Session",
+  studio: "Posts",
   post: "Post",
   calendar: "Calendar",
   settings: "Settings",
@@ -39,15 +37,12 @@ export function useWorkspace() {
       setLoading(false);
     }
   }
+  // Load once on open; after that the state reloads only after a change or when Refresh is pressed.
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, 5000);
     const pop = () => setRoute(read());
     window.addEventListener("popstate", pop);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener("popstate", pop);
-    };
+    return () => window.removeEventListener("popstate", pop);
   }, []);
   useEffect(() => {
     document.title = TITLES[route.page] + " — Copy Their Style";

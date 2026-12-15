@@ -1,9 +1,8 @@
-// Copy Their Style worker: fashion affiliate studio with its own database, bucket, AI settings,
-// job runner token and MCP token. Mounted by worker/index.ts at /api/copytheirstyle and /mcp/copytheirstyle.
+// Copy Their Style worker: fashion affiliate studio with its own database, bucket and MCP token.
+// It stores and validates only; all thinking happens in the user's own LLM over MCP. Mounted by worker/index.ts at /api/copytheirstyle and /mcp/copytheirstyle.
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z, ZodError } from "zod";
-import { ProviderError } from "../../shared/copytheirstyle/ai";
 import { imageContentType, MAX_IMAGE_BYTES } from "../../shared/images";
 import {
   lookSchema,
@@ -15,17 +14,16 @@ import {
   type Post,
   type Product,
 } from "../../shared/copytheirstyle/model";
-import { isLoopback, tokenValid } from "./security";
+import { isLoopback } from "./security";
 import { fail, get, list, now, type Kind, type StyleEnv } from "./db";
 export type { StyleEnv } from "./db";
-import { readSessions, registerSessionRoutes } from "./sessions";
+import { registerDraftRoutes } from "./drafts";
 import { registerMcp } from "./mcp";
 
 const app = new Hono<{ Bindings: StyleEnv }>();
 const imageKey = (id: string) => "images/" + id;
 
 app.onError((err, c) => {
-  if (err instanceof ProviderError) return c.json({ error: err.message }, 502);
   if (err instanceof ZodError)
     return c.json({ error: err.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ") }, 400);
   if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
@@ -33,20 +31,10 @@ app.onError((err, c) => {
   return c.json({ error: "The request failed. Check the local API terminal." }, 500);
 });
 
-// Generation needs the local Node runner, so these routes are local-only.
-const LOCAL_ONLY = [
-  /^POST \/api\/topics\/generate$/,
-  /^POST \/api\/sessions$/,
-  /^POST \/api\/sessions\/[^/]+\/retry$/,
-  /^POST \/api\/settings\/ai\/test$/,
-  /^[A-Z]+ \/api\/runner\//,
-];
 const LOCAL_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8787", "http://127.0.0.1:8787"];
 app.use("/api/*", async (c, next) => {
   const mode = c.env.APP_MODE;
   if (mode !== "local" && mode !== "production") return c.json({ error: "APP_MODE must be local or production." }, 503);
-  if (mode === "production" && LOCAL_ONLY.some((r) => r.test(`${c.req.method} ${c.req.path}`)))
-    return c.json({ error: "AI generation runs only in the local app. In the cloud, use the MCP tools (save_styling_session / save_writing_session)." }, 400);
   c.header("Cache-Control", "no-store");
   if (c.env.MCP_INTERNAL === true) return next();
   const origin = c.req.header("origin");
@@ -128,30 +116,18 @@ async function requireImage(env: StyleEnv, id: string | null | undefined, what: 
 }
 
 // ---- State and export ----
-async function readJobs(db: D1Database) {
-  const rows = await db
-    .prepare("SELECT id,status,created_at,updated_at,error,result,payload FROM jobs ORDER BY created_at DESC LIMIT 30")
-    .all<{ id: string; status: string; created_at: string; updated_at: string; error: string | null; result: string | null; payload: string }>();
-  return rows.results.map((j) => {
-    const { product, look, products, catalogue, ...payload } = JSON.parse(j.payload);
-    return { id: j.id, status: j.status, createdAt: j.created_at, updatedAt: j.updated_at, error: j.error, result: j.result, payload };
-  });
-}
 app.get("/api/state", async (c) => {
-  const [products, looks, posts, jobs, sessions] = await Promise.all([
+  const [products, looks, posts] = await Promise.all([
     list<Product>(c.env.DB, "product"),
     list<Look>(c.env.DB, "look"),
     list<Post>(c.env.DB, "post"),
-    readJobs(c.env.DB),
-    readSessions(c.env.DB),
   ]);
-  return c.json({ products, looks, posts, jobs, sessions });
+  return c.json({ products, looks, posts });
 });
 app.get("/api/export", async (c) => {
   const records = await c.env.DB.prepare("SELECT * FROM records ORDER BY created_at").all();
-  const jobs = await c.env.DB.prepare("SELECT id,status,payload,result,error,created_at,updated_at FROM jobs").all();
   c.header("Content-Disposition", 'attachment; filename="copytheirstyle-backup.json"');
-  return c.json({ app: "copytheirstyle", schemaVersion: 1, exportedAt: now(), records: records.results, jobs: jobs.results, sessions: await readSessions(c.env.DB) });
+  return c.json({ app: "copytheirstyle", schemaVersion: 2, exportedAt: now(), records: records.results });
 });
 
 // ---- Records ----
@@ -240,20 +216,13 @@ app.delete("/api/records/:kind/:id", async (c) => {
   if (!schemas[kind]) throw new HTTPException(404);
   const record = await get<any>(c.env.DB, id, kind);
   if (kind === "product") {
-    const [looks, posts, session] = await Promise.all([
-      list<Look>(c.env.DB, "look"),
-      list<Post>(c.env.DB, "post"),
-      c.env.DB.prepare("SELECT id FROM sessions WHERE product_id=? LIMIT 1").bind(id).first(),
-    ]);
-    if (session || looks.some((l) => l.data.pieces.some((p) => p.productId === id)) || posts.some((p) => p.data.productIds.includes(id)))
-      fail("This product is used by a look, post or session. Unlink it first, or keep it for traceability.");
+    const [looks, posts] = await Promise.all([list<Look>(c.env.DB, "look"), list<Post>(c.env.DB, "post")]);
+    if (looks.some((l) => l.data.pieces.some((p) => p.productId === id)) || posts.some((p) => p.data.productIds.includes(id)))
+      fail("This product is used by a look or post. Unlink it first, or keep it for traceability.");
   }
   if (kind === "look") {
-    const [posts, session] = await Promise.all([
-      list<Post>(c.env.DB, "post"),
-      c.env.DB.prepare("SELECT id FROM sessions WHERE look_id=? LIMIT 1").bind(id).first(),
-    ]);
-    if (session || posts.some((p) => p.data.lookId === id)) fail("This look has posts or sessions. Keep it for traceability.");
+    const posts = await list<Post>(c.env.DB, "post");
+    if (posts.some((p) => p.data.lookId === id)) fail("This look has posts. Keep it for traceability.");
   }
   if (kind === "post" && record.data.status === "published") fail("Published posts cannot be deleted.");
   await c.env.DB.prepare("DELETE FROM records WHERE id=? AND kind=?").bind(id, kind).run();
@@ -261,13 +230,7 @@ app.delete("/api/records/:kind/:id", async (c) => {
   return c.json({ ok: true });
 });
 
-// ---- Runner authentication (the local Node job runner) ----
-app.use("/api/runner/*", async (c, next) => {
-  if (!(await tokenValid(c.req.header("Authorization"), c.env.LOCAL_RUNNER_TOKEN)))
-    return c.json({ error: "Runner authentication required" }, 401);
-  await next();
-});
-registerSessionRoutes(app);
+registerDraftRoutes(app);
 app.all("/api/*", (c) => c.json({ error: "Endpoint not found" }, 404));
 registerMcp(app);
 app.all("*", (c) => c.json({ error: "Not found" }, 404));
