@@ -52,7 +52,7 @@ Generasi tidak lagi memakai Codex CLI atau login ChatGPT. Konfigurasi Codex glob
 
 `npm run build` memeriksa sintaks worker, TypeScript, dan build UI. `npm test` mencakup kontrak provider, enkripsi settings, sesi dengan D1 terisolasi, penyimpanan gambar, routing, paginasi, dan aturan tinjauan klaim.
 
-Semua aksi Rawatlogi tersedia sebagai MCP tools di `/mcp/rawatlogi` (bearer token `MCP_TOKEN` di `.dev.vars`; Copy Their Style memakai `/mcp/copytheirstyle` dan `COPYTHEIRSTYLE_MCP_TOKEN`), lihat [docs/mcp.md](docs/mcp.md). Pada `--env production`, dashboard dan API bersifat publik tanpa login; `/mcp` tetap memerlukan bearer token. Link localhost tidak dapat dibagikan ke komputer lain. Worker harus berjalan agar antrean diproses. Riset mengambil publikasi nyata dari Europe PMC/PubMed; fallback PubMed dapat hanya menyediakan metadata, yang ditandai jelas. Tidak ada scraping Shopee, posting otomatis, atau pembuatan gambar AI.
+Semua aksi Rawatlogi tersedia sebagai MCP tools di `/mcp/rawatlogi` (bearer token `MCP_TOKEN` di `.dev.vars`; Copy Their Style memakai `/mcp/copytheirstyle` dengan token yang sama), lihat [docs/mcp.md](docs/mcp.md). Pada `--env production`, dashboard dan API bersifat publik tanpa login; `/mcp` tetap memerlukan bearer token. Link localhost tidak dapat dibagikan ke komputer lain. Worker harus berjalan agar antrean diproses. Riset mengambil publikasi nyata dari Europe PMC/PubMed; fallback PubMed dapat hanya menyediakan metadata, yang ditandai jelas. Tidak ada scraping Shopee, posting otomatis, atau pembuatan gambar AI.
 
 Ekspor JSON versi 2 mencakup record, jobs, dan sesi; tidak mencakup key, pengaturan API, atau berkas gambar. Simpan state Wrangler dan `.dev.vars` untuk backup lengkap. UI restore belum tersedia.
 

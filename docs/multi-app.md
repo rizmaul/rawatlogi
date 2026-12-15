@@ -9,7 +9,7 @@ This repository hosts several separate apps behind one dev server and one Cloudf
 | What it is | Evidence-based affiliate content studio | Fashion affiliate studio: looks to copy, marketplace products, posts for X, Threads, Facebook, Pinterest and TikTok |
 | Pages | `/rawatlogi/...` | `/copytheirstyle/...` |
 | API | `/api/rawatlogi/*` | `/api/copytheirstyle/*` |
-| MCP | `/mcp/rawatlogi` with `MCP_TOKEN` | `/mcp/copytheirstyle` with `COPYTHEIRSTYLE_MCP_TOKEN` |
+| MCP | `/mcp/rawatlogi` with `MCP_TOKEN` | `/mcp/copytheirstyle` with the same `MCP_TOKEN` |
 | D1 binding (local / production) | `RAWATLOGI_DB` (`affiliate-studio` / `rawatlogi-prod`) | `COPYTHEIRSTYLE_DB` (`copytheirstyle` / `copytheirstyle-prod`) |
 | R2 binding (local / production) | `RAWATLOGI_BUCKET` (`rawatlogi-product-images` / `rawatlogi-prod-images`) | `COPYTHEIRSTYLE_BUCKET` (`copytheirstyle-images` / `copytheirstyle-prod-images`) |
 | Other secrets | none (built-in AI removed; Claude drafts over MCP) | none (no built-in AI; your LLM works over MCP) |
@@ -33,16 +33,16 @@ The look and product pages have "Ask LLM to…" buttons that copy a ready-made r
 
 ## How isolation works
 
-- **Access control (backend):** [worker/index.ts](../worker/index.ts) is a dispatcher. It strips the app prefix and forwards each request to that app's Hono worker, passing **only that app's bindings** (for example Copy Their Style receives `DB = COPYTHEIRSTYLE_DB` and `MCP_TOKEN = COPYTHEIRSTYLE_MCP_TOKEN`). An app cannot read another app's database, bucket or secrets, even through a bug in its own routes.
+- **Access control (backend):** [worker/index.ts](../worker/index.ts) is a dispatcher. It strips the app prefix and forwards each request to that app's Hono worker, passing **only that app's bindings** (for example Copy Their Style receives `DB = COPYTHEIRSTYLE_DB`). An app cannot read another app's database or bucket, even through a bug in its own routes. The one exception is the MCP bearer token: both apps check the same `MCP_TOKEN`, so one LLM connection setup reaches both. Whoever holds it can read and change both workspaces.
 - **MCP tokens:** each endpoint accepts only its own app's token. A Rawatlogi token is rejected at `/mcp/copytheirstyle` and the reverse. `tests/apps.test.ts` covers this.
 - **Frontend:** [src/main.tsx](../src/main.tsx) reads the URL and loads only that app's bundle and CSS. The switcher uses plain links, so changing app reloads the page and no state, code or styles carry over. Shared shell styles in [src/shell/shell.css](../src/shell/shell.css) are scoped to `.shell-*` classes.
 - **Legacy URLs:** old Rawatlogi links (`/products`, `/research`, `/studio`, `/calendar`, `/settings`) redirect to `/rawatlogi/...`. Unprefixed `/api/*` and `/mcp` still reach Rawatlogi so older runners, MCP registrations and image URLs keep working. Remove these aliases once nothing uses them.
 
 ## Local setup
 
-`npm run setup` creates any missing tokens in `.dev.vars`, including `COPYTHEIRSTYLE_MCP_TOKEN`, and applies each app's migrations to its own local database. `npm run dev` serves everything at http://127.0.0.1:5173.
+`npm run setup` creates `MCP_TOKEN` in `.dev.vars` if it is missing (one token for both apps' MCP), and applies each app's migrations to its own local database. `npm run dev` serves everything at http://127.0.0.1:5173.
 
-[.mcp.json](../.mcp.json) registers both `rawatlogi` and `copytheirstyle` MCP servers for Claude Code. Each one reads its own token through `scripts/mcp-headers.mjs <TOKEN_VAR>`.
+[.mcp.json](../.mcp.json) registers both `rawatlogi` and `copytheirstyle` MCP servers for Claude Code. Both read the same `MCP_TOKEN` through `scripts/mcp-headers.mjs`.
 
 ## Production
 
@@ -54,10 +54,6 @@ npx wrangler d1 create copytheirstyle-prod
 
 ```powershell
 npx wrangler r2 bucket create copytheirstyle-prod-images
-```
-
-```powershell
-npx wrangler secret put COPYTHEIRSTYLE_MCP_TOKEN --env production
 ```
 
 Then paste the new database ID into `env.production` → `COPYTHEIRSTYLE_DB` in `wrangler.jsonc`. As with Rawatlogi, Copy Their Style's production pages and API are public with no login (access-control risk); only its MCP endpoint needs a token.

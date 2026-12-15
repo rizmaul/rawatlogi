@@ -1,5 +1,5 @@
 // Copy Their Style MCP server (Streamable HTTP, stateless JSON) at POST /mcp/copytheirstyle.
-// Auth: "Authorization: Bearer <COPYTHEIRSTYLE_MCP_TOKEN>". Tools call this app's own /api routes
+// Auth: "Authorization: Bearer <MCP_TOKEN>" (the same token as Rawatlogi's MCP). Tools call this app's own /api routes
 // internally, so they get the same validation as the dashboard. Nothing here reaches Rawatlogi.
 import type { Hono } from "hono";
 import type { StyleEnv } from "./db";
@@ -646,7 +646,7 @@ export function registerMcp(app: Hono<{ Bindings: StyleEnv }>) {
     const origin = c.req.header("origin");
     if (origin && !isLoopback(origin) && origin !== new URL(c.req.url).origin) return c.json(rpcError(null, -32001, "Origin not allowed"), 403);
     if (!(await tokenValid(c.req.header("authorization"), c.env.MCP_TOKEN)))
-      return c.json(rpcError(null, -32001, "Unauthorized: send Authorization: Bearer <COPYTHEIRSTYLE_MCP_TOKEN>."), 401, {
+      return c.json(rpcError(null, -32001, "Unauthorized: send Authorization: Bearer <MCP_TOKEN>."), 401, {
         "WWW-Authenticate": 'Bearer realm="copytheirstyle-mcp"',
       });
     let body: unknown;

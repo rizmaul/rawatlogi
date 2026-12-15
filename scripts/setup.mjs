@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 if (!existsSync(".dev.vars")) writeFileSync(".dev.vars", "");
 mkdirSync("dist", { recursive: true });
-// Rawatlogi's MCP bearer token (http://127.0.0.1:8787/mcp/rawatlogi). Never printed.
+// The MCP bearer token for both apps (/mcp/rawatlogi and /mcp/copytheirstyle). Never printed.
 if (!/^MCP_TOKEN=/m.test(readFileSync(".dev.vars", "utf8")))
   appendFileSync(
     ".dev.vars",
@@ -18,10 +18,6 @@ if (!/^MCP_TOKEN=/m.test(readFileSync(".dev.vars", "utf8")))
 MCP_TOKEN="${randomBytes(32).toString("base64url")}"
 `,
   );
-// Copy Their Style's own MCP token (/mcp/copytheirstyle), separate from Rawatlogi's. Never printed.
-for (const [name, value] of [["COPYTHEIRSTYLE_MCP_TOKEN", () => randomBytes(32).toString("base64url")]])
-  if (!new RegExp(`^${name}=`, "m").test(readFileSync(".dev.vars", "utf8")))
-    appendFileSync(".dev.vars", `\n${name}="${value()}"\n`);
 if (!existsSync("dist/index.html"))
   writeFileSync(
     "dist/index.html",

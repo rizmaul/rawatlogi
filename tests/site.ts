@@ -5,7 +5,8 @@ import site from "../worker/index";
 
 export const json = async (r: Response | Promise<Response>): Promise<any> => (await r).json();
 export const RAWATLOGI_TOKEN = "r".repeat(40);
-export const STYLE_TOKEN = "c".repeat(40);
+/** Both apps share one MCP token. */
+export const STYLE_TOKEN = RAWATLOGI_TOKEN;
 
 async function migrate(db: D1Database, dir: string) {
   const folder = new URL(`../migrations/${dir}/`, import.meta.url);
@@ -43,7 +44,6 @@ export async function setup() {
     MCP_TOKEN: RAWATLOGI_TOKEN,
     COPYTHEIRSTYLE_DB: styleDb,
     COPYTHEIRSTYLE_BUCKET: await mf.getR2Bucket("COPYTHEIRSTYLE_BUCKET"),
-    COPYTHEIRSTYLE_MCP_TOKEN: STYLE_TOKEN,
   };
   const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
   const call = async (path: string, init: RequestInit = {}) => site.fetch(new Request("http://localhost" + path, init), env, ctx);

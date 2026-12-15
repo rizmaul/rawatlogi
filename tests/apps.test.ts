@@ -48,11 +48,13 @@ test("Copy Their Style records live only in its own database", async () => {
   }
 });
 
-test("each MCP endpoint accepts only its own app's token", async () => {
+test("one MCP token opens both apps' endpoints, and a wrong token opens neither", async () => {
   const { mf, mcp } = await setup();
   try {
-    assert.equal((await mcp("copytheirstyle", RAWATLOGI_TOKEN, "tools/list")).status, 401);
-    assert.equal((await mcp("rawatlogi", STYLE_TOKEN, "tools/list")).status, 401);
+    assert.equal(STYLE_TOKEN, RAWATLOGI_TOKEN);
+    const wrong = "x".repeat(40);
+    assert.equal((await mcp("copytheirstyle", wrong, "tools/list")).status, 401);
+    assert.equal((await mcp("rawatlogi", wrong, "tools/list")).status, 401);
     const raw = await json(mcp("rawatlogi", RAWATLOGI_TOKEN, "initialize", { protocolVersion: "2025-06-18" }));
     assert.equal(raw.result.serverInfo.name, "rawatlogi");
     const style = await json(mcp("copytheirstyle", STYLE_TOKEN, "initialize", { protocolVersion: "2025-06-18" }));

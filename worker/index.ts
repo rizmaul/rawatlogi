@@ -1,8 +1,8 @@
 // Multi-app dispatcher. Each app is a separate Hono worker with its own bindings:
-//   /api/rawatlogi/*  /mcp/rawatlogi  -> worker/rawatlogi (RAWATLOGI_DB, RAWATLOGI_BUCKET, MCP_TOKEN, ...)
-//   /api/copytheirstyle/*  /mcp/copytheirstyle -> worker/copytheirstyle (COPYTHEIRSTYLE_DB, COPYTHEIRSTYLE_BUCKET,
-//                                                  COPYTHEIRSTYLE_MCP_TOKEN)
-// An app only receives its own bindings, so it cannot read another app's database, bucket or secrets.
+//   /api/rawatlogi/*  /mcp/rawatlogi  -> worker/rawatlogi (RAWATLOGI_DB, RAWATLOGI_BUCKET, ...)
+//   /api/copytheirstyle/*  /mcp/copytheirstyle -> worker/copytheirstyle (COPYTHEIRSTYLE_DB, COPYTHEIRSTYLE_BUCKET)
+// Both MCP endpoints accept the one shared MCP_TOKEN, so a single LLM connection setup reaches both apps.
+// An app only receives its own bindings, so it cannot read another app's database or bucket.
 // Legacy unprefixed /api/* and /mcp still reach Rawatlogi so older runners, MCP registrations and
 // stored image URLs keep working. Everything else is the shared single-page UI.
 import rawatlogi, { type Env as RawatlogiEnv } from "./rawatlogi/index";
@@ -18,7 +18,6 @@ export type Env = {
   // Copy Their Style
   COPYTHEIRSTYLE_DB: D1Database;
   COPYTHEIRSTYLE_BUCKET?: R2Bucket;
-  COPYTHEIRSTYLE_MCP_TOKEN?: string;
 };
 
 type AppFetch = { fetch: (request: Request, env: any, ctx: ExecutionContext) => Response | Promise<Response> };
@@ -43,7 +42,7 @@ export const APPS: Record<"rawatlogi" | "copytheirstyle", Mounted> = {
       APP_MODE: e.APP_MODE,
       DB: e.COPYTHEIRSTYLE_DB,
       BUCKET: e.COPYTHEIRSTYLE_BUCKET,
-      MCP_TOKEN: e.COPYTHEIRSTYLE_MCP_TOKEN,
+      MCP_TOKEN: e.MCP_TOKEN, // shared with Rawatlogi
     }),
   },
 };
