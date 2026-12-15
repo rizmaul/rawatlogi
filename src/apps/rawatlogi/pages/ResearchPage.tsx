@@ -1,5 +1,5 @@
 import { ExternalLink, Plus } from "lucide-react";
-import { Tag } from "../components/ui";
+import { PageHead, Tag } from "../components/ui";
 import { Pagination, usePaged } from "../components/Pager";
 import type { Workspace } from "../hooks/useWorkspace";
 
@@ -13,6 +13,20 @@ export function ResearchPage({ workspace }: { workspace: Workspace }) {
   const resultPage = usePaged(results, 10, results);
   return (
     <>
+      <PageHead eyebrow="Research" title="Evidence library" lede="Sources from Europe PMC and PubMed, each claim assessed before it can be cited.">
+        <button
+          className="primary"
+          disabled={!state.products.length}
+          onClick={() =>
+            setModal({
+              kind: "evidence",
+              initial: { productId: selected || state.products[0]?.id },
+            })
+          }
+        >
+          <Plus size={16} /> Add source
+        </button>
+      </PageHead>
       {searched && (
         <>
           <div className="section-title">
@@ -62,19 +76,6 @@ export function ResearchPage({ workspace }: { workspace: Workspace }) {
         <h2>
           Saved evidence <span className="count">{evidence.length}</span>
         </h2>
-        <button
-          className="secondary"
-          disabled={!state.products.length}
-          onClick={() =>
-            setModal({
-              kind: "evidence",
-              initial: { productId: selected || state.products[0]?.id },
-            })
-          }
-        >
-          <Plus size={16} />
-          Add source
-        </button>
       </div>
       {evidence.length ? (
         <div className="data-list">

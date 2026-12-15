@@ -2759,3 +2759,246 @@ a.title { color: var(--ink); }
     width: auto;
   }
 }
+
+/* ===== Layout: top bar + page heads (same structure as Copy Their Style, Rawatlogi's own palette) ===== */
+.rl-app {
+  min-height: 100vh;
+}
+.rl-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 28px;
+  background: rgba(247, 247, 242, 0.93);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #dfe5dc;
+}
+.rl-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font: 800 21px Manrope, system-ui, sans-serif;
+  letter-spacing: -0.03em;
+  color: var(--ink) !important;
+  text-decoration: none !important;
+  white-space: nowrap;
+}
+.rl-wordmark-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--green);
+  color: #fff;
+}
+.rl-wordmark-dot {
+  color: var(--accent);
+}
+.rl-nav {
+  display: flex;
+  gap: 2px;
+}
+.rl-nav-link,
+.rl-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  color: var(--muted) !important;
+  font-weight: 550;
+  text-decoration: none !important;
+  white-space: nowrap;
+}
+.rl-nav-link:hover {
+  background: #e9eee6;
+}
+.rl-nav-link.active {
+  background: var(--ink);
+  color: #fff !important;
+}
+.rl-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.rl-spacer {
+  flex: 1;
+}
+.rl-status {
+  font-size: 12px;
+  color: #a33a2b;
+  white-space: nowrap;
+}
+.rl-status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
+.rl-status.on {
+  color: var(--green);
+}
+.rl-tabbar {
+  display: none;
+}
+.rl-main {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 28px 80px;
+}
+.rl-page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.rl-page-head h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.15;
+}
+.rl-eyebrow {
+  margin: 0 0 4px;
+  font: 700 11px Manrope, system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.rl-lede {
+  max-width: 600px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+.rl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rl-hero {
+  margin-bottom: 18px;
+  padding: 34px 36px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #dce8d8, #eef3ea 55%, #f7f7f2);
+}
+.rl-hero h1 {
+  margin: 0 0 8px;
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.rl-hero h1 em {
+  font-style: normal;
+  color: var(--green);
+}
+.rl-hero .rl-lede {
+  margin-bottom: 18px;
+}
+.rl-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 18px;
+}
+.rl-card {
+  margin-bottom: 16px;
+}
+.rl-card h2 {
+  margin-top: 0;
+}
+.rl-steps {
+  margin: 0;
+  padding-left: 20px;
+}
+.rl-steps li {
+  margin: 4px 0;
+}
+.rl-steps li.done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+@media (max-width: 1080px) {
+  .rl-nav-link span:not(.rl-count) {
+    display: none;
+  }
+  .rl-nav-link .rl-count {
+    position: absolute;
+    top: -2px;
+    right: -4px;
+  }
+}
+@media (max-width: 860px) {
+  .rl-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .rl-topbar {
+    gap: 10px;
+    padding: 10px 16px;
+  }
+  .rl-nav,
+  .rl-status {
+    display: none;
+  }
+  .rl-main {
+    padding: 20px 16px 96px;
+  }
+  .rl-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: #fff;
+    border-top: 1px solid #dfe5dc;
+  }
+  .rl-tab {
+    flex-direction: column;
+    gap: 2px;
+    padding: 5px 2px;
+    border-radius: 10px;
+    font-size: 10.5px;
+  }
+  .rl-tab.active {
+    color: var(--green) !important;
+    background: #e3ece0;
+  }
+  .rl-tab .rl-count {
+    position: absolute;
+    top: 0;
+    right: 8px;
+  }
+  .rl-hero {
+    padding: 24px 20px;
+  }
+  .rl-hero h1 {
+    font-size: 30px;
+  }
+  .rl-page-head h1 {
+    font-size: 23px;
+  }
+  .toast {
+    bottom: 84px;
+  }
+}

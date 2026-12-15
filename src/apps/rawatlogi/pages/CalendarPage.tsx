@@ -7,6 +7,7 @@ import {
 import { jakartaDay } from "../../../../shared/model";
 import { Pagination, usePaged } from "../components/Pager";
 import type { Workspace } from "../hooks/useWorkspace";
+import { PageHead } from "../components/ui";
 import { time } from "../lib/data";
 
 export function CalendarPage({ workspace }: { workspace: Workspace }) {
@@ -38,6 +39,11 @@ export function CalendarPage({ workspace }: { workspace: Workspace }) {
     .sort((a, b) => a.data.scheduledAt!.localeCompare(b.data.scheduledAt!));
   return (
     <>
+      <PageHead eyebrow="Posting plan · WIB" title="Calendar">
+        <button className="primary" disabled={!state.products.length} onClick={() => newPost()}>
+          <Plus size={16} /> New post
+        </button>
+      </PageHead>
       <div className="calendar-toolbar">
         <div className="row">
           <h2>
@@ -107,14 +113,6 @@ export function CalendarPage({ workspace }: { workspace: Workspace }) {
             <option value="x">X</option>
             <option value="threads">Threads</option>
           </select>
-          <button
-            className="primary"
-            disabled={!state.products.length}
-            onClick={() => newPost()}
-          >
-            <Plus size={16} />
-            Add post
-          </button>
         </div>
       </div>
       <div className="calendar-legend">

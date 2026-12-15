@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { routeHref } from "../lib/routes";
 import { ProductCard } from "../components/ProductCard";
-import { Empty } from "../components/ui";
+import { Empty, PageHead } from "../components/ui";
 import { Pagination, SearchBar, usePaged } from "../components/Pager";
 import type { Workspace } from "../hooks/useWorkspace";
 import { ProductDetailPage } from "./ProductDetailPage";
@@ -36,6 +36,11 @@ export function ProductsPage({ workspace }: { workspace: Workspace }) {
   if (product) return <ProductDetailPage workspace={workspace} />;
   return (
     <>
+      <PageHead eyebrow="Catalog" title="Products" lede="Affiliate products from Shopee, TikTok Shop and other marketplaces.">
+        <button className="primary" onClick={() => setModal({ kind: "product" })}>
+          <Plus size={16} /> Add product
+        </button>
+      </PageHead>
       <div className="toolbar">
         <SearchBar
           value={filter}

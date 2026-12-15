@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Package,
   PenLine,
+  Settings2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -148,6 +149,7 @@ export function useWorkspace() {
     ["research", "Research", BookOpen],
     ["studio", "Writing", PenLine],
     ["calendar", "Calendar", CalendarDays],
+    ["settings", "Settings", Settings2],
   ] as const;
   const headings: Record<Page, [string]> = {
     overview: ["Workspace"],

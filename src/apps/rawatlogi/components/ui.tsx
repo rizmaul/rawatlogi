@@ -48,3 +48,27 @@ export function Field({
     </label>
   );
 }
+
+/** Page heading used by every Rawatlogi page: small eyebrow, title, optional lede and actions. */
+export function PageHead({
+  eyebrow,
+  title,
+  lede,
+  children,
+}: {
+  eyebrow: string;
+  title: ReactNode;
+  lede?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="rl-page-head">
+      <div>
+        <p className="rl-eyebrow">{eyebrow}</p>
+        <h1>{title}</h1>
+        {lede && <p className="rl-lede">{lede}</p>}
+      </div>
+      {children && <div className="rl-actions">{children}</div>}
+    </div>
+  );
+}

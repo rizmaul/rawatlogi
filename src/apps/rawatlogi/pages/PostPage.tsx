@@ -3,7 +3,7 @@ import { Check, ChevronLeft, Sparkles, Trash2 } from "lucide-react";
 import { fromJakarta, postSchema, type Post, type RecordItem } from "../../../../shared/model";
 import { imageUrl } from "../../../../shared/images";
 import { blankPost } from "../lib/data";
-import { Empty } from "../components/ui";
+import { Empty, PageHead } from "../components/ui";
 import { PostForm } from "../components/forms/PostForm";
 import type { Workspace } from "../hooks/useWorkspace";
 
@@ -142,6 +142,12 @@ function PostEditor({ workspace, record }: { workspace: Workspace; record?: Reco
           )}
         </div>
       </div>
+      <PageHead
+        eyebrow={`${data.platform === "threads" ? "Threads" : "X"} post · ${
+          state.products.find((p) => p.id === data.productId)?.data.name ?? "Brand post"
+        }`}
+        title={data.title || (record ? "Untitled post" : "New post")}
+      />
       {error && (
         <div role="alert" className="banner error">
           {error}

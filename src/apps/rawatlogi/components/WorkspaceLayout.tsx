@@ -1,19 +1,12 @@
-import {
-  AlertCircle,
-  Check,
-  Leaf,
-  Plus,
-  RefreshCw,
-  Settings2,
-  X,
-} from "lucide-react";
+import { AlertCircle, Check, Leaf, RefreshCw, X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Workspace } from "../hooks/useWorkspace";
-import { Empty } from "./ui";
+import type { Page } from "../types";
 import { AppLink } from "./AppLink";
 import { routeHref } from "../lib/routes";
 import { AppSwitcher } from "../../../shell/AppSwitcher";
 
+// Top bar with section links, plus a bottom tab bar on phones (same structure as Copy Their Style).
 export function WorkspaceLayout({
   workspace,
   children,
@@ -21,159 +14,69 @@ export function WorkspaceLayout({
   workspace: Workspace;
   children: ReactNode;
 }) {
-  const {
-    page,
-    setModal,
-    error,
-    setError,
-    notice,
-    loading,
-    online,
-    refresh,
-    navigate,
-    scheduled,
-    nav,
-    headings,
-  } = workspace;
+  const { page, error, setError, notice, loading, online, refresh, navigate, scheduled, nav, selected } = workspace;
+  const section = (key: Page) =>
+    page === key || (key === "studio" && page.startsWith("post"));
+  const links = (className: string) =>
+    nav.map(([key, label, Icon]) => (
+      <AppLink
+        key={key}
+        href={routeHref(key, key === "products" || key === "settings" ? "" : selected)}
+        className={className + (section(key) ? " active" : "")}
+        aria-current={section(key) ? "page" : undefined}
+        onNavigate={() => navigate(key)}
+      >
+        <Icon size={18} aria-hidden />
+        <span>{label}</span>
+        {key === "calendar" && scheduled > 0 && <span className="rl-count">{scheduled}</span>}
+      </AppLink>
+    ));
   return (
-    <div className="app">
-      <aside className="sidebar">
+    <div className="rl-app">
+      <header className="rl-topbar">
         <AppLink
           href={routeHref("overview")}
-          className="brand"
+          className="rl-wordmark"
+          aria-label="Rawatlogi home"
           onNavigate={() => navigate("overview")}
         >
-          <span className="brand-icon">
-            <Leaf size={23} />
+          <span className="rl-wordmark-icon">
+            <Leaf size={18} aria-hidden />
           </span>
-          rawatlogi<span className="brand-dot">.</span>
+          rawatlogi<span className="rl-wordmark-dot">.</span>
         </AppLink>
-        <div className="app-switch-slot">
-          <AppSwitcher current="rawatlogi" />
-        </div>
-        {/* Phone header actions (the desktop top bar is hidden on small screens). */}
-        <div className="mobile-actions">
-          <span
-            className={"status-dot " + (online ? "on" : "")}
-            title={online ? "API connected" : "API not reachable"}
-          />
-          <button className="icon-btn" aria-label="Refresh workspace" onClick={refresh}>
-            <RefreshCw size={17} />
-          </button>
-        </div>
-        <nav>
-          {nav.map(([key, label, Icon]) => (
-            <AppLink
-              key={key}
-              href={routeHref(
-                key,
-                key === "products" ? "" : workspace.selected,
-              )}
-              className={
-                page === key ||
-                (key === "research" && page.startsWith("research")) ||
-                (key === "studio" && (page.startsWith("studio") || page.startsWith("post")))
-                  ? "active"
-                  : ""
-              }
-              onNavigate={() => navigate(key)}
-            >
-              <Icon size={19} />
-              {label}
-              {key === "calendar" && scheduled > 0 && (
-                <span className="nav-count">{scheduled}</span>
-              )}
-            </AppLink>
-          ))}
+        <nav className="rl-nav" aria-label="Main">
+          {links("rl-nav-link")}
         </nav>
-        <div className="sidebar-bottom">
-          <AppLink
-            href={routeHref("settings")}
-            onNavigate={() => navigate("settings")}
-            className={page === "settings" ? "active" : ""}
-          >
-            <Settings2 size={18} />
-            Settings
-          </AppLink>
-        </div>
-      </aside>
-      {/* Phone navigation: fixed bottom tab bar. */}
-      <nav className="mobile-tabbar" aria-label="Main">
-        {[...nav, ["settings", "Settings", Settings2] as const].map(([key, label, Icon]) => (
-          <AppLink
-            key={key}
-            href={routeHref(key, key === "products" || key === "settings" ? "" : workspace.selected)}
-            className={
-              page === key ||
-              (key === "research" && page.startsWith("research")) ||
-              (key === "studio" && (page.startsWith("studio") || page.startsWith("post")))
-                ? "active"
-                : ""
-            }
-            onNavigate={() => navigate(key)}
-          >
-            <Icon size={19} />
-            <span>{label}</span>
-            {key === "calendar" && scheduled > 0 && <span className="nav-count">{scheduled}</span>}
-          </AppLink>
-        ))}
+        <span className="rl-spacer" />
+        <span className={"rl-status " + (online ? "on" : "")} title={online ? "API connected" : "API not reachable"}>
+          {online ? "API connected" : "API offline"}
+        </span>
+        <button className="icon-btn" aria-label="Refresh workspace" title="Refresh" onClick={refresh}>
+          <RefreshCw size={16} />
+        </button>
+        <AppSwitcher current="rawatlogi" />
+      </header>
+      <nav className="rl-tabbar" aria-label="Main (mobile)">
+        {links("rl-tab")}
       </nav>
-      <main>
-        <header className="topbar">
-          <span />
-          <div className="row">
-            <span
-              className={"status-dot " + (online ? "on" : "")}
-              title={online ? "API connected" : "API not reachable"}
-            />
-            <button
-              className="icon-btn"
-              title="Refresh workspace"
-              onClick={refresh}
-            >
-              <RefreshCw size={17} />
+      <main className="rl-main">
+        {error && (
+          <div role="alert" className="banner error">
+            <AlertCircle size={18} />
+            <span>{error}</span>
+            <button className="icon-btn" aria-label="Dismiss" onClick={() => setError("")}>
+              <X size={16} />
             </button>
           </div>
-        </header>
-        <div className="content">
-          <div className="page-heading">
-            <div>
-              <h1>{headings[page][0]}</h1>
-            </div>
-            <button
-              className="primary"
-              aria-label="Add product"
-              onClick={() => setModal({ kind: "product" })}
-            >
-              <Plus size={17} />
-              <span className="hide-sm">Add product</span>
-            </button>
+        )}
+        {notice && (
+          <div role="status" className="toast">
+            <Check size={17} />
+            {notice}
           </div>
-          {error && (
-            <div role="alert" className="banner error">
-              <AlertCircle size={18} />
-              <span>{error}</span>
-              <button className="icon-btn" onClick={() => setError("")}>
-                <X size={16} />
-              </button>
-            </div>
-          )}
-          {notice && (
-            <div role="status" className="toast">
-              <Check size={17} />
-              {notice}
-            </div>
-          )}
-          {loading ? (
-            <div className="panel">
-              <Empty title="Loading…" icon={RefreshCw}>
-                {""}
-              </Empty>
-            </div>
-          ) : (
-            children
-          )}
-        </div>
+        )}
+        {loading ? <p className="muted">Loading…</p> : children}
       </main>
     </div>
   );
