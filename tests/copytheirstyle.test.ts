@@ -156,3 +156,134 @@ test("no AI generation: state has no jobs or sessions, and the old AI routes and
     await mf.dispose();
   }
 });
+
+// A valid 1x1 PNG.
+const PNG = Uint8Array.from(
+  atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="),
+  (c) => c.charCodeAt(0),
+);
+const PNG_B64 = btoa(String.fromCharCode(...PNG));
+
+test("look images: Gemini gets the chosen product photos, results are stored and cleaned up", async () => {
+  const s = await seed();
+  const realFetch = globalThis.fetch;
+  const calls: { url: string; headers: Headers; body: any }[] = [];
+  let reply: () => Response = () =>
+    Response.json({
+      status: "completed",
+      steps: [
+        { type: "thought", content: [{ type: "image", mime_type: "image/png", data: btoa("draft") }] },
+        { type: "model_output", content: [{ type: "image", mime_type: "image/png", data: PNG_B64 }, { type: "text", text: "Look 1" }] },
+        { type: "model_output", content: [{ type: "image", mime_type: "image/png", data: PNG_B64 + "" }] },
+        { type: "model_output", content: [{ inlineData: { mimeType: "image/png", data: btoa(String.fromCharCode(...PNG, 0)) } }] },
+      ],
+    });
+  globalThis.fetch = (async (input: any, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input.url;
+    if (!url.startsWith("https://generativelanguage.googleapis.com/")) return realFetch(input, init);
+    calls.push({ url, headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) });
+    return reply();
+  }) as typeof fetch;
+  try {
+    const { send, call, env, a, b } = s;
+    const upload = await json(call(base + "/images", { method: "POST", body: PNG }));
+    const product = await json(send(base + "/records/product", { name: "Jaket Denim", category: "Outerwear", affiliateUrl: A, imageId: upload.id }));
+    const lookRec = await json(
+      send(base + "/records/look", {
+        title: "Denim look",
+        pieces: [
+          { piece: "Jaket denim", productId: product.id },
+          { piece: "Rajut", productId: a },
+        ],
+      }),
+    );
+    const path = `${base}/looks/${lookRec.id}/images`;
+
+    // No key: generation is off and Gemini is never called.
+    assert.equal((await send(path, { productIds: [product.id] })).status, 503);
+    assert.equal(calls.length, 0);
+    env.GEMINI_API_KEY = "test-key";
+
+    assert.match((await json(send(path, { productIds: [b] }))).error, /not one of this look's pieces/);
+    assert.match((await json(send(path, { productIds: [a] }))).error, /has no photo/);
+
+    const made = await send(path, { productIds: [product.id] });
+    assert.equal(made.status, 201);
+    const result: any = await made.json();
+    assert.equal(result.generated, 2, "duplicates and thought images are skipped");
+    assert.equal(calls.length, 1);
+    const sent = calls[0];
+    assert.equal(sent.headers.get("x-goog-api-key"), "test-key");
+    assert.equal(sent.body.model, "gemini-nano-banana-3");
+    assert.equal(sent.body.response_format.aspect_ratio, "9:16");
+    const parts = sent.body.input;
+    assert.equal(parts.filter((p: any) => p.type === "image").length, 1);
+    assert.match(parts[0].text, /MULTI-IMAGE OUTPUT RULE/);
+    assert.match(parts[0].text, /Image 1: Jaket Denim \(Outerwear\)/);
+    const generated = result.look.data.generatedImages;
+    assert.equal(generated.length, 2);
+    assert.deepEqual(generated[0].productIds, [product.id]);
+    const stored = await call(`${base}/images/${generated[0].imageId}`);
+    assert.equal(stored.status, 200);
+    assert.equal(stored.headers.get("content-type"), "image/png");
+
+    // Gemini errors are reported without generating anything.
+    reply = () => Response.json({ error: { message: "quota exceeded" } }, { status: 429 });
+    const limited = await send(path, { productIds: [product.id] });
+    assert.equal(limited.status, 429);
+    assert.match(((await limited.json()) as any).error, /quota exceeded/);
+    reply = () => Response.json({ status: "completed", steps: [{ type: "model_output", content: [{ type: "text", text: "blocked" }] }] });
+    assert.match((await json(send(path, { productIds: [product.id] }))).error, /no images/);
+
+    // The daily cap stops further requests before Gemini is called.
+    env.GEMINI_DAILY_LIMIT = "3";
+    const before = calls.length;
+    const capped = await send(path, { productIds: [product.id] });
+    assert.equal(capped.status, 429);
+    assert.match(((await capped.json()) as any).error, /daily limit of 3/);
+    assert.equal(calls.length, before);
+
+    // Removing a generated image in the form deletes it from storage on save; the other stays.
+    const current = result.look;
+    const kept = generated.slice(1);
+    const saved = await send(`${base}/records/look/${lookRec.id}`, { version: current.version, data: { ...current.data, generatedImages: kept } }, "PUT");
+    assert.equal(saved.status, 200);
+    assert.equal((await call(`${base}/images/${generated[0].imageId}`)).status, 404);
+    assert.equal((await call(`${base}/images/${generated[1].imageId}`)).status, 200);
+
+    // Deleting the look deletes its generated images too.
+    assert.equal((await send(`${base}/records/look/${lookRec.id}`, undefined, "DELETE")).status, 200);
+    assert.equal((await call(`${base}/images/${generated[1].imageId}`)).status, 404);
+
+  } finally {
+    globalThis.fetch = realFetch;
+    await s.mf.dispose();
+  }
+});
+
+test("look image prompt follows the look's style, occasion and description", async () => {
+  const { lookImagePrompt } = await import("../shared/copytheirstyle/lookImagePrompt");
+  const products = [{ name: "Blazer", category: "Outerwear" }];
+  const formal = lookImagePrompt(products, { aesthetic: "formal", occasion: "Kondangan", description: "Navy blazer over a white shirt." });
+  assert.match(formal, /style "Party & formal"; occasion "Kondangan"/);
+  assert.match(formal, /hotel lobby/);
+  assert.doesNotMatch(formal, /laundromat|\{\{SETTINGS\}\}/);
+  assert.match(formal, /LOOK DESCRIPTION[^\n]*\nNavy blazer over a white shirt\./);
+  const plain = lookImagePrompt(products);
+  assert.match(plain, /no style set/);
+  assert.match(plain, /laundromat/);
+  assert.doesNotMatch(plain, /LOOK DESCRIPTION/);
+});
+
+test("look image prompt offers the whole shot library in a shuffled order", async () => {
+  const { lookImagePrompt, SHOT_LIBRARY } = await import("../shared/copytheirstyle/lookImagePrompt");
+  assert.ok(SHOT_LIBRARY.length >= 18);
+  const products = [{ name: "Blazer", category: "Outerwear" }];
+  const order = (seed: number) => {
+    let x = seed;
+    const prompt = lookImagePrompt(products, {}, () => ((x = (x * 9301 + 49297) % 233280) / 233280));
+    assert.doesNotMatch(prompt, /\{\{SHOTS\}\}/);
+    return SHOT_LIBRARY.map((s) => prompt.indexOf(`. ${s.name}: `)).map((i) => (assert.ok(i > 0), i));
+  };
+  assert.notDeepEqual(order(1), order(2));
+});

@@ -18,6 +18,9 @@ export type Env = {
   // Copy Their Style
   COPYTHEIRSTYLE_DB: D1Database;
   COPYTHEIRSTYLE_BUCKET?: R2Bucket;
+  GEMINI_API_KEY?: string;
+  GEMINI_IMAGE_MODEL?: string;
+  GEMINI_DAILY_LIMIT?: string;
 };
 
 type AppFetch = { fetch: (request: Request, env: any, ctx: ExecutionContext) => Response | Promise<Response> };
@@ -43,6 +46,9 @@ export const APPS: Record<"rawatlogi" | "copytheirstyle", Mounted> = {
       DB: e.COPYTHEIRSTYLE_DB,
       BUCKET: e.COPYTHEIRSTYLE_BUCKET,
       MCP_TOKEN: e.MCP_TOKEN, // shared with Rawatlogi
+      GEMINI_API_KEY: e.GEMINI_API_KEY,
+      GEMINI_IMAGE_MODEL: e.GEMINI_IMAGE_MODEL,
+      GEMINI_DAILY_LIMIT: e.GEMINI_DAILY_LIMIT,
     }),
   },
 };

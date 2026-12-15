@@ -8,6 +8,11 @@ export type StyleEnv = {
   DB: D1Database;
   BUCKET?: R2Bucket;
   MCP_TOKEN?: string;
+  // Gemini API key (Worker secret) and optional model override for look image generation.
+  GEMINI_API_KEY?: string;
+  GEMINI_IMAGE_MODEL?: string;
+  // Generation requests allowed per Jakarta day (default 20).
+  GEMINI_DAILY_LIMIT?: string;
   // Set only by the MCP handler on internal sub-requests; never present on real requests.
   MCP_INTERNAL?: boolean;
 };

@@ -4,6 +4,7 @@ import { aestheticKeys, aesthetics, matchLevels } from "../../../../shared/copyt
 import { lookSchema, type Look, type Piece } from "../../../../shared/copytheirstyle/model";
 import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
+import { LookImages } from "../components/LookImages";
 import { AskLLM, Empty, Field, ImagePicker, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
 
 const blankLook: Look = {
@@ -16,12 +17,15 @@ const blankLook: Look = {
   description: "",
   pieces: [],
   approved: false,
+  generatedImages: [],
 };
+// Looks saved before image generation have no generatedImages field.
+const normalize = (look?: Look): Look => (look ? { ...blankLook, ...look } : blankLook);
 const blankPiece: Piece = { piece: "", productId: "", match: "similar", note: "" };
 
 export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
   const record = id === "new" ? undefined : ws.look(id);
-  const [data, setData] = useState<Look>(record?.data ?? blankLook);
+  const [data, setData] = useState<Look>(normalize(record?.data));
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
   if (id !== "new" && !record)
@@ -39,7 +43,7 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
     [next[i], next[i + by]] = [next[i + by], next[i]];
     set("pieces", next);
   };
-  const dirty = JSON.stringify(data) !== JSON.stringify(record?.data ?? blankLook);
+  const dirty = JSON.stringify(data) !== JSON.stringify(normalize(record?.data));
   const total = data.pieces.reduce((sum, p) => sum + (ws.product(p.productId)?.data.price ?? 0), 0);
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -211,6 +215,16 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
           )}
         </section>
       </div>
+      {record && (
+        <LookImages
+          ws={ws}
+          record={record}
+          data={data}
+          dirty={dirty}
+          onGenerated={(look) => setData(normalize(look.data))}
+          onRemove={(imageId) => set("generatedImages", data.generatedImages.filter((g) => g.imageId !== imageId))}
+        />
+      )}
     </form>
   );
 }

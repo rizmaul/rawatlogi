@@ -62,6 +62,14 @@ export const pieceSchema = z.object({
   note: text.max(1000).default(""),
 });
 
+export const MAX_GENERATED_IMAGES = 30;
+export const generatedImageSchema = z.object({
+  imageId: z.string().uuid(),
+  productIds: z.array(text.min(1).max(100)).max(15).default([]),
+  createdAt: z.string().datetime(),
+});
+export type GeneratedImage = z.infer<typeof generatedImageSchema>;
+
 // A look is a style reference to copy: what someone wore, and which products recreate it.
 export const lookSchema = z
   .object({
@@ -74,6 +82,9 @@ export const lookSchema = z
     description: text.max(6000).default(""),
     pieces: z.array(pieceSchema).max(15).default([]),
     approved: z.boolean().default(false),
+    // Images generated for this look from its products (Gemini). Added only by the server; the
+    // form may remove them. Like the reference image, they are not used in posts automatically.
+    generatedImages: z.array(generatedImageSchema).max(MAX_GENERATED_IMAGES).default([]),
   })
   .superRefine((v, ctx) => {
     v.pieces.forEach((p, i) => {

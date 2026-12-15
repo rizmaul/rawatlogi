@@ -19,6 +19,9 @@ import { fail, get, list, now, type Kind, type StyleEnv } from "./db";
 export type { StyleEnv } from "./db";
 import { registerDraftRoutes } from "./drafts";
 import { registerMcp } from "./mcp";
+import { generateImages } from "./gemini";
+import { lookImagePrompt } from "../../shared/copytheirstyle/lookImagePrompt";
+import { MAX_GENERATED_IMAGES, type GeneratedImage } from "../../shared/copytheirstyle/model";
 
 const app = new Hono<{ Bindings: StyleEnv }>();
 const imageKey = (id: string) => "images/" + id;
@@ -47,7 +50,14 @@ app.use("/api/*", async (c, next) => {
 });
 
 app.get("/api/health", (c) =>
-  c.json({ ok: true, app: "copytheirstyle", mode: c.env.APP_MODE, storage: !!c.env.BUCKET, timeZone: "Asia/Jakarta" }),
+  c.json({
+    ok: true,
+    app: "copytheirstyle",
+    mode: c.env.APP_MODE,
+    storage: !!c.env.BUCKET,
+    imageGeneration: !!c.env.GEMINI_API_KEY,
+    timeZone: "Asia/Jakarta",
+  }),
 );
 
 // ---- Images (product photos, look references, post images) ----
@@ -94,7 +104,7 @@ app.get("/api/images/:id", async (c) => {
 async function imageReferenced(db: D1Database, id: string) {
   const row = await db
     .prepare(
-      "SELECT id FROM records WHERE (kind IN ('product','look') AND json_extract(data,'$.imageId')=?1) OR (kind='post' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.segmentImages')) WHERE value=?1)) LIMIT 1",
+      "SELECT id FROM records WHERE (kind IN ('product','look') AND json_extract(data,'$.imageId')=?1) OR (kind='look' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.generatedImages')) WHERE json_extract(value,'$.imageId')=?1)) OR (kind='post' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.segmentImages')) WHERE value=?1)) LIMIT 1",
     )
     .bind(id)
     .first();
@@ -114,6 +124,80 @@ async function requireImage(env: StyleEnv, id: string | null | undefined, what: 
   if (id && (!env.BUCKET || !(await env.BUCKET.head(imageKey(id)))))
     fail(`The ${what} is unavailable. Upload it again before saving.`);
 }
+
+const lookImageIds = (look: Partial<Look>) => [
+  look.imageId,
+  ...(look.generatedImages ?? []).map((g) => g.imageId),
+];
+
+// ---- Look image generation (Gemini) ----
+// Sends the chosen products' photos with the fixed look prompt, stores every returned image in the
+// bucket and appends it to the look. The look's other fields are untouched, so posts stay approved.
+const MAX_REFERENCE_BYTES = 14 * 1024 * 1024;
+/** Count one request against today's cap (Asia/Jakarta day); refuse once the cap is reached. */
+async function countGeneration(env: StyleEnv) {
+  if (!env.GEMINI_API_KEY) return; // generateImages reports that generation is off
+  const limit = Math.max(0, Number.parseInt(env.GEMINI_DAILY_LIMIT ?? "", 10) || 20);
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const result = await env.DB.prepare(
+    "INSERT INTO image_generation_usage(day,count) VALUES(?1,1) ON CONFLICT(day) DO UPDATE SET count=count+1 WHERE count < ?2",
+  )
+    .bind(day, limit)
+    .run();
+  if (!result.meta.changes || limit === 0)
+    throw new HTTPException(429, { message: `The daily limit of ${limit} image generations is reached. Try again tomorrow.` });
+}
+app.post("/api/looks/:id/images", async (c) => {
+  const { productIds } = z
+    .object({ productIds: z.array(z.string().min(1).max(100)).min(1, "Choose at least one product").max(10, "Choose at most 10 products") })
+    .parse(await c.req.json());
+  if (!c.env.BUCKET) throw new HTTPException(503, { message: "Image storage is not active. Restart the local API." });
+  const look = await get<Look>(c.env.DB, c.req.param("id"), "look");
+  if ((look.data.generatedImages ?? []).length >= MAX_GENERATED_IMAGES)
+    fail(`This look already has ${MAX_GENERATED_IMAGES} generated images. Remove some first.`);
+  const linked = new Set(look.data.pieces.map((p) => p.productId).filter(Boolean));
+  const ids = [...new Set(productIds)];
+  const products = await Promise.all(ids.map((id) => get<Product>(c.env.DB, id, "product")));
+  const references = [];
+  let total = 0;
+  for (const product of products) {
+    if (!linked.has(product.id)) fail(`"${product.data.name}" is not one of this look's pieces.`);
+    const object = product.data.imageId ? await c.env.BUCKET.get(imageKey(product.data.imageId)) : null;
+    if (!object) fail(`"${product.data.name}" has no photo. Add a product photo first.`);
+    const bytes = new Uint8Array(await object!.arrayBuffer());
+    total += bytes.byteLength;
+    if (total > MAX_REFERENCE_BYTES) fail("The product photos are too large together (over 14 MB). Choose fewer products.");
+    references.push({ mimeType: imageContentType(bytes) ?? "image/jpeg", bytes });
+  }
+  await countGeneration(c.env);
+  const prompt = lookImagePrompt(products.map((p) => p.data), look.data);
+  const images = await generateImages({ apiKey: c.env.GEMINI_API_KEY, model: c.env.GEMINI_IMAGE_MODEL }, prompt, references);
+
+  const stamp = now();
+  const added: GeneratedImage[] = [];
+  for (const image of images) {
+    const contentType = imageContentType(image.bytes);
+    if (!contentType) continue;
+    const imageId = crypto.randomUUID();
+    await c.env.BUCKET.put(imageKey(imageId), image.bytes, {
+      httpMetadata: { contentType },
+      customMetadata: { uploadedAt: stamp, source: "gemini", lookId: look.id },
+    });
+    added.push({ imageId, productIds: ids, createdAt: stamp });
+  }
+  if (!added.length) fail("Gemini returned images in a format that cannot be stored. Try again.");
+  // Append with a version check; retry if the look was saved meanwhile.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const current = await get<Look>(c.env.DB, look.id, "look");
+    const generatedImages = [...added, ...(current.data.generatedImages ?? [])].slice(0, MAX_GENERATED_IMAGES);
+    const result = await c.env.DB.prepare("UPDATE records SET data=?,version=version+1,updated_at=? WHERE id=? AND kind='look' AND version=?")
+      .bind(JSON.stringify({ ...current.data, generatedImages }), now(), look.id, current.version)
+      .run();
+    if (result.meta.changes) return c.json({ look: await get<Look>(c.env.DB, look.id, "look"), generated: added.length }, 201);
+  }
+  await cleanupImages(c.env, added.map((g) => g.imageId));
+  throw new HTTPException(409, { message: "The look kept changing while saving the images. Try again." });
+});
 
 // ---- State and export ----
 app.get("/api/state", async (c) => {
@@ -203,11 +287,14 @@ app.put("/api/records/:kind/:id", async (c) => {
   if (!result.meta.changes) throw new HTTPException(409, { message: "Record changed; reload before saving." });
   if (kind === "post")
     await cleanupImages(c.env, (previous.data.segmentImages ?? []).filter((id: string | null) => !data.segmentImages.includes(id)));
-  else await cleanupImages(c.env, previous.data.imageId !== data.imageId ? [previous.data.imageId] : []);
+  else if (kind === "look") {
+    const kept = new Set(lookImageIds(data));
+    await cleanupImages(c.env, lookImageIds(previous.data).filter((id) => !kept.has(id)));
+  } else await cleanupImages(c.env, previous.data.imageId !== data.imageId ? [previous.data.imageId] : []);
   // A photo-only change does not alter what an approved post says.
   if (kind === "product" && changedBesides(data, previous.data, ["imageId"]))
     await reopenPosts(c.env, (p) => p.productIds.includes(previous.id), "Linked product details changed. Review this draft again.");
-  if (kind === "look" && changedBesides(data, previous.data, ["imageId"]))
+  if (kind === "look" && changedBesides(data, previous.data, ["imageId", "generatedImages"]))
     await reopenPosts(c.env, (p) => p.lookId === previous.id, "The linked look changed. Review this draft again.");
   return c.json(await get(c.env.DB, previous.id, kind));
 });
@@ -226,7 +313,10 @@ app.delete("/api/records/:kind/:id", async (c) => {
   }
   if (kind === "post" && record.data.status === "published") fail("Published posts cannot be deleted.");
   await c.env.DB.prepare("DELETE FROM records WHERE id=? AND kind=?").bind(id, kind).run();
-  await cleanupImages(c.env, kind === "post" ? record.data.segmentImages ?? [] : [record.data.imageId]);
+  await cleanupImages(
+    c.env,
+    kind === "post" ? record.data.segmentImages ?? [] : kind === "look" ? lookImageIds(record.data) : [record.data.imageId],
+  );
   return c.json({ ok: true });
 });
 

@@ -46,7 +46,8 @@
 	"previews": {},
 	// Cloud deployment (live at rawatlogi.rizkim0071.workers.dev). See docs/cloudflare-deployment.md.
 	// Fill in database_id, set secrets with
-	// `wrangler secret put MCP_TOKEN --env production` (shared by both apps' MCP endpoints),
+	// `wrangler secret put MCP_TOKEN --env production` (shared by both apps' MCP endpoints) and
+	// `wrangler secret put GEMINI_API_KEY --env production` (Copy Their Style look images),
 	// then `npm run deploy:prod`.
 	"env": {
 		"production": {

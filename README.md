@@ -15,7 +15,7 @@ npm run setup
 npm run dev
 ```
 
-Gunakan Node 24. Pemilih aplikasi: http://127.0.0.1:5173 (Rawatlogi di `/rawatlogi`, Copy Their Style di `/copytheirstyle`). API: http://127.0.0.1:8787/api/rawatlogi dan `/api/copytheirstyle`. Kedua aplikasi tidak punya AI bawaan: LLM pilihanmu bekerja lewat MCP. Setup menerapkan migrasi lokal tanpa menghapus data produk, serta membuat kunci enkripsi dan token MCP tiap aplikasi di `.dev.vars` yang diabaikan Git.
+Gunakan Node 24. Pemilih aplikasi: http://127.0.0.1:5173 (Rawatlogi di `/rawatlogi`, Copy Their Style di `/copytheirstyle`). API: http://127.0.0.1:8787/api/rawatlogi dan `/api/copytheirstyle`. Kedua aplikasi tidak punya AI penulis bawaan: LLM pilihanmu bekerja lewat MCP. Satu pengecualian: Copy Their Style membuat gambar look dengan Gemini bila `GEMINI_API_KEY` diisi di `.dev.vars` (lihat [docs/multi-app.md](docs/multi-app.md)). Setup menerapkan migrasi lokal tanpa menghapus data produk, serta membuat kunci enkripsi dan token MCP tiap aplikasi di `.dev.vars` yang diabaikan Git.
 
 ## Alur riset dan penulisan
 
@@ -52,7 +52,7 @@ Generasi tidak lagi memakai Codex CLI atau login ChatGPT. Konfigurasi Codex glob
 
 `npm run build` memeriksa sintaks worker, TypeScript, dan build UI. `npm test` mencakup kontrak provider, enkripsi settings, sesi dengan D1 terisolasi, penyimpanan gambar, routing, paginasi, dan aturan tinjauan klaim.
 
-Semua aksi Rawatlogi tersedia sebagai MCP tools di `/mcp/rawatlogi` (bearer token `MCP_TOKEN` di `.dev.vars`; Copy Their Style memakai `/mcp/copytheirstyle` dengan token yang sama), lihat [docs/mcp.md](docs/mcp.md). Pada `--env production`, dashboard dan API bersifat publik tanpa login; `/mcp` tetap memerlukan bearer token. Link localhost tidak dapat dibagikan ke komputer lain. Worker harus berjalan agar antrean diproses. Riset mengambil publikasi nyata dari Europe PMC/PubMed; fallback PubMed dapat hanya menyediakan metadata, yang ditandai jelas. Tidak ada scraping Shopee, posting otomatis, atau pembuatan gambar AI.
+Semua aksi Rawatlogi tersedia sebagai MCP tools di `/mcp/rawatlogi` (bearer token `MCP_TOKEN` di `.dev.vars`; Copy Their Style memakai `/mcp/copytheirstyle` dengan token yang sama), lihat [docs/mcp.md](docs/mcp.md). Pada `--env production`, dashboard dan API bersifat publik tanpa login; `/mcp` tetap memerlukan bearer token. Link localhost tidak dapat dibagikan ke komputer lain. Worker harus berjalan agar antrean diproses. Riset mengambil publikasi nyata dari Europe PMC/PubMed; fallback PubMed dapat hanya menyediakan metadata, yang ditandai jelas. Tidak ada scraping Shopee atau posting otomatis. Pembuatan gambar AI hanya ada di Copy Their Style (gambar look via Gemini).
 
 Ekspor JSON versi 2 mencakup record, jobs, dan sesi; tidak mencakup key, pengaturan API, atau berkas gambar. Simpan state Wrangler dan `.dev.vars` untuk backup lengkap. UI restore belum tersedia.
 
