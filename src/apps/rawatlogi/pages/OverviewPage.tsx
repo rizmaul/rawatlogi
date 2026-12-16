@@ -3,20 +3,20 @@ import { ProductCard } from "../components/ProductCard";
 import type { Workspace } from "../hooks/useWorkspace";
 
 export function OverviewPage({ workspace }: { workspace: Workspace }) {
-  const { state, setModal, openProduct, navigate, newPost, approved, postCard } = workspace;
+  const { state, setModal, openProduct, navigate, newPost, postCard } = workspace;
   const upcoming = state.posts
     .filter((p) => p.data.scheduledAt && p.data.status !== "published")
     .sort((a, b) => a.data.scheduledAt!.localeCompare(b.data.scheduledAt!))
     .slice(0, 5);
   const stats = [
     [state.products.length, "Products", Package, "products"],
-    [approved, "Approved claims", BookOpen, "research"],
+    [state.evidence.length, "Evidence", BookOpen, "research"],
     [state.posts.filter((p) => p.data.status === "draft").length, "Drafts", PenLine, "studio"],
     [upcoming.length, "Scheduled", CalendarDays, "calendar"],
   ] as const;
   const steps = [
     [state.products.length > 0, "Add a product with its affiliate link"],
-    [approved > 0, "Save and approve evidence for its claims"],
+    [state.evidence.length > 0, "Save evidence for its claims"],
     [state.posts.length > 0, "Write X and Threads posts that cite that evidence"],
   ] as const;
   return (

@@ -19,12 +19,9 @@ export function registerDraftRoutes(app: Hono<{ Bindings: Env }>) {
     const product = JSON.parse(row.data);
     const time = new Date().toISOString();
     const statements: D1PreparedStatement[] = [];
-    if (!product.confirmed)
-      throw new HTTPException(400, {
-        message: "Confirm the exact product before saving drafts.",
-      });
-    const approved = await c.env.DB.prepare(
-      "SELECT id FROM records WHERE kind='evidence' AND json_extract(data,'$.productId')=? AND json_extract(data,'$.approved')=1",
+    // Products and evidence need no confirmation step: any evidence saved for the product may be cited.
+    const evidence = await c.env.DB.prepare(
+      "SELECT id FROM records WHERE kind='evidence' AND json_extract(data,'$.productId')=?",
     )
       .bind(body.productId)
       .all<{ id: string }>();
@@ -33,7 +30,7 @@ export function registerDraftRoutes(app: Hono<{ Bindings: Env }>) {
       draft = validateWritingResult(
         body.draft,
         product.affiliateUrl,
-        approved.results.map((r) => r.id),
+        evidence.results.map((r) => r.id),
       );
     } catch (e) {
       throw new HTTPException(400, { message: (e as Error).message });

@@ -42,7 +42,6 @@ export function ProductCard({
       <span className="meta">
         {e} src · {p} posts
       </span>
-      {!r.data.confirmed && <Tag tone="amber">To verify</Tag>}
     </AppLink>
   );
 }

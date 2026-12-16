@@ -157,7 +157,7 @@ export function PostForm({ form }: { form: RecordFormContext }) {
               <span>
                 {e.data.title}
                 <small>
-                  {e.data.approved ? "Approved claim" : "Not approved"} ·{" "}
+                  {e.data.verdict} ·{" "}
                   {e.data.claim || "No claim recorded"}
                 </small>
               </span>
@@ -197,7 +197,7 @@ export function PostForm({ form }: { form: RecordFormContext }) {
           <p className="error-text">
             {data.sourceIds.length
               ? "Linked evidence means this should be Riset terbatas or Riset kuat."
-              : "Riset labels need approved evidence linked below."}
+              : "Riset labels need evidence linked below."}
           </p>
         )}
         <Field label="Series">

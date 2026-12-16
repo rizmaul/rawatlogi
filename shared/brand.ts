@@ -31,11 +31,11 @@ export const seriesKeys = Object.keys(series) as Series[];
 export function brandHashtags(post: { area?: Area | null; series?: Series | null }) {
   return ["#rawatlogi", post.series ? series[post.series].hashtag : "", post.area ? areas[post.area].hashtag : ""].filter(Boolean);
 }
-// Design-system rule: a post with no approved evidence cannot carry a "Riset …" label.
+// Design-system rule: a post with no linked evidence cannot carry a "Riset …" label.
 export function evidenceLevelIssue(level: EvidenceLevel | null | undefined, sourceIds: string[]) {
   if (!level) return null;
   if (evidenceLevels[level].needsEvidence && sourceIds.length === 0)
-    return `evidenceLevel "${level}" needs approved evidence in sourceIds; use "ilustrasi-konsep" or "belum-ada-riset".`;
+    return `evidenceLevel "${level}" needs linked evidence in sourceIds; use "ilustrasi-konsep" or "belum-ada-riset".`;
   if (!evidenceLevels[level].needsEvidence && sourceIds.length > 0)
     return `evidenceLevel "${level}" contradicts the cited sourceIds; use "riset-terbatas" (or "riset-kuat" only for systematic reviews or several consistent trials).`;
   return null;

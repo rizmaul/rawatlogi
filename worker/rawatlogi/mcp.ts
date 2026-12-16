@@ -13,9 +13,9 @@ const SERVER_INFO = { name: "rawatlogi", title: "Rawatlogi affiliate studio", ve
 const INSTRUCTIONS = `Rawatlogi stores affiliate products, scientific evidence, X/Threads drafts and a WIB posting calendar.
 You (the AI client) do the thinking; Rawatlogi stores and validates.
 Discovery (also for first-time product lookups): get_discovery_brief -> inspect and synthesize multiple independent articles -> verify exact product facts, ingredients, claims, price and image from primary sources -> present candidates and ask for the user's selection and affiliateUrl -> create_product with the researched fields -> upload_product_image with productId -> get_product to verify the saved fields and image. Do not stop at product creation or silently omit image setup. Compare the existing catalog and search niche/premium alternatives when similar products exist.
-Research: get_research_brief -> first fill missing product facts through official product/packaging sources and update_product -> search real scientific publications (Europe PMC / PubMed) using your own web search -> analyse ONLY retrieved records -> create_evidence for each useful source with its claim, limitations and verdict (approved: false).
-Writing: get_writing_brief -> write X and Threads segments following its instructions and budgets -> save_drafts (validated: exact affiliate URL once per platform, disclosure, lengths, only approved evidence IDs).
-Approving evidence or posts and marking posts published should reflect the user's explicit decision. Nothing is posted to X/Threads automatically.
+Research: get_research_brief -> first fill missing product facts through official product/packaging sources and update_product -> search real scientific publications (Europe PMC / PubMed) using your own web search -> analyse ONLY retrieved records -> create_evidence for each useful source with its claim, limitations and verdict. Saved evidence can be cited right away.
+Writing: get_writing_brief -> write X and Threads segments following its instructions and budgets -> save_drafts (validated: exact affiliate URL once per platform, disclosure, lengths, only this product's evidence IDs).
+Products are usable as soon as they are added and evidence as soon as it is saved; there is no confirm or approve step for them. Approving posts and marking them published should reflect the user's explicit decision. Nothing is posted to X/Threads automatically.
 Dates: scheduledAtJakarta uses "YYYY-MM-DDTHH:mm" in Asia/Jakarta (WIB).`;
 
 type Json = Record<string, any>;
@@ -78,7 +78,6 @@ const productSummary = (p: any, s: any) => ({
   name: p.data.name,
   variant: p.data.variant,
   category: p.data.category,
-  confirmed: p.data.confirmed,
   price: p.data.price,
   evidence: s.evidence.filter((e: any) => e.data.productId === p.id).length,
   posts: s.posts.filter((x: any) => x.data.productId === p.id).length,
@@ -134,7 +133,6 @@ const productFields = {
   notes: S.str("Your notes"),
   price: { type: ["number", "null"], description: "Price in IDR" },
   commission: { type: ["number", "null"], description: "Commission % (0-100)" },
-  confirmed: S.bool("Product and variant confirmed by the user"),
   imageId: { type: ["string", "null"], description: "Image UUID from upload_product_image" },
 };
 const evidenceFields = {
@@ -149,7 +147,6 @@ const evidenceFields = {
   claim: S.str("The narrow claim this source supports"),
   limitations: S.str("Population, formulation, duration and other limitations"),
   verdict: S.str("Assessment", { enum: ["unreviewed", "supported", "uncertain", "unsupported"] }),
-  approved: S.bool("Approved for use in drafts (requires verdict=supported, claim and limitations)"),
 };
 const postFields = {
   title: S.str("Internal title"),
@@ -190,7 +187,6 @@ export const tools: Tool[] = [
         counts: {
           products: s.products.length,
           evidence: s.evidence.length,
-          approvedEvidence: s.evidence.filter((e: any) => e.data.approved).length,
           posts: s.posts.length,
           drafts: s.posts.filter((p: any) => p.data.status === "draft").length,
           scheduled: s.posts.filter((p: any) => p.data.scheduledAt && p.data.status !== "published").length,
@@ -343,7 +339,7 @@ export const tools: Tool[] = [
           area: post.data.area ? areas[post.data.area as keyof typeof areas].label : null,
           evidenceLevel: post.data.evidenceLevel ? evidenceLevels[post.data.evidenceLevel as keyof typeof evidenceLevels].label : null,
           series: post.data.series ? series[post.data.series as keyof typeof series].label : null,
-          labelNote: post.data.evidenceLevel ? undefined : "No Level bukti saved: use Ilustrasi konsep unless approvedEvidence is used.",
+          labelNote: post.data.evidenceLevel ? undefined : "No Level bukti saved: use Ilustrasi konsep unless evidence is cited.",
         },
         product: p
           ? {
@@ -356,8 +352,8 @@ export const tools: Tool[] = [
               note: "Use get_image with photoImageId to see the product photo; embed it unchanged.",
             }
           : { note: "Brand post: no product. Use brand visuals (wordmark, labels, series), no product photo, and no AreaLabel/EvidenceLabel unless the copy is about one area or claim." },
-        approvedEvidence: s.evidence
-          .filter((e: any) => p && e.data.productId === p.id && e.data.approved)
+        evidence: s.evidence
+          .filter((e: any) => p && e.data.productId === p.id)
           .map((e: any) => ({ id: e.id, title: e.data.title, year: e.data.year, authors: e.data.authors, claim: e.data.claim, limitations: e.data.limitations })),
         sizes: post.data.platform === "x"
           ? { thumbnail: "1600x900", explainer: "1600x900 or 1200x1200" }
@@ -411,7 +407,6 @@ export const tools: Tool[] = [
           name: p.data.name,
           variant: p.data.variant,
           category: p.data.category,
-          confirmed: p.data.confirmed,
           ingredients: p.data.ingredients,
           advertisedClaims: p.data.advertisedClaims,
           price: p.data.price,
@@ -434,7 +429,7 @@ export const tools: Tool[] = [
           "3. Compare candidates to existingProducts by use case, category, active ingredients and price, not name alone. Avoid exact duplicates. When similar products exist, run an additional search round for niche formulations, underserved use cases and premium/higher-priced alternatives. Include at least one differentiated niche or premium option when verified options exist, stating its closest catalog match and meaningful difference. Verify local availability and dated IDR price; higher price does not prove efficacy or commission. Never invent alternatives to meet a quota.",
           "4. At the FIRST lookup, explicitly search each candidate's exact name/variant plus ingredients/INCI/komposisi, claims/manfaat, official brand page, size, price and product photo. Inspect official brand pages, packaging and official stores; use BPOM for registration checks where accessible, not as efficacy proof. Capture manufacturerUrl, full printed ingredients, advertisedClaims (unverified marketing), category, variant and dated price. Never borrow facts or photos from another variant or market. Record source URLs, access dates, conflicts and unavailable fields in notes. Commission stays null unless supplied or verified; never invent the affiliateUrl.",
           "5. Present a cited comparison in Bahasa Indonesia: product/variant, ingredients and claims, price/date, why it merits a post, combined article evidence with URLs and publication dates, catalog overlap/differentiation, useful post angle and uncertainties. Distinguish popularity signals from scientific evidence. Ask the user which product to add and for their affiliateUrl.",
-          "6. After selection and affiliateUrl, create_product with ALL verified fields and source notes. Set confirmed true only if the user explicitly confirmed the exact product/variant; otherwise false. Then upload_product_image with productId using an exact-variant photo from the official brand/store (JPEG/PNG/WebP, max 5 MB). Record the image source URL in notes. Do not generate a substitute packaging photo. If blocked or unavailable, ask for a photo and clearly report image setup pending. Do not silently stop after create_product or duplicate the product on retry.",
+          "6. After selection and affiliateUrl, create_product with ALL verified fields and source notes. Then upload_product_image with productId using an exact-variant photo from the official brand/store (JPEG/PNG/WebP, max 5 MB). Record the image source URL in notes. Do not generate a substitute packaging photo. If blocked or unavailable, ask for a photo and clearly report image setup pending. Do not silently stop after create_product or duplicate the product on retry.",
           "7. Call get_product to verify the saved fields and attached imageId. Report complete only after image attachment succeeds; otherwise report saved product plus pending image and missing facts. Never infer unknown ingredients or treat marketing claims as approved evidence.",
           "8. For topics without a specific product, propose a brand post or research angle aligned with Rawatlogi's series.",
         ],
@@ -466,8 +461,7 @@ export const tools: Tool[] = [
           "1. Use your own web search to find real peer-reviewed publications (prefer Europe PMC or PubMed) for the product's active ingredients, advertised claims, or the requested focus. Avoid duplicating existingEvidence.",
           "2. Never fabricate citations, abstracts, or numbers—only include publications you actually retrieved and inspected.",
           "3. Write the report in Bahasa Indonesia, marking each finding's confidence ('supported', 'uncertain', 'unsupported') and explicit limitations (e.g. abstract-only, small sample, in-vitro).",
-          "4. Save useful retrieved publications directly with create_evidence, including title, sourceId, url, year, authors, abstract, studyType, access, narrow claim, limitations and verdict; approved must be false. Present your synthesis to the user with citations. No session is created.",
-          "5. For sources worth keeping long-term, call create_evidence (approved: false) so the user can review and approve them.",
+          "4. Save useful retrieved publications directly with create_evidence, including title, sourceId, url, year, authors, abstract, studyType, access, narrow claim, limitations and verdict. Saved evidence is immediately usable in drafts, so save only publications you actually retrieved and whose claim you recorded accurately. Present your synthesis to the user with citations. No session is created.",
         ],
       };
     },
@@ -475,7 +469,7 @@ export const tools: Tool[] = [
   {
     name: "get_writing_brief",
     title: "Writing brief",
-    description: "Everything needed to write X/Threads drafts: product, approved evidence, and platform budgets for save_drafts.",
+    description: "Everything needed to write X/Threads drafts: product, its saved evidence, and platform budgets for save_drafts.",
     inputSchema: S.obj({ productId: S.str("Product ID") }, ["productId"]),
     annotations: READ,
     async run(args, ctx) {
@@ -483,19 +477,18 @@ export const tools: Tool[] = [
       const p = find(s.products, id, "Product");
       return {
         product: { id: p.id, ...p.data },
-        productConfirmed: p.data.confirmed,
-        approvedEvidence: s.evidence
-          .filter((e: any) => e.data.productId === id && e.data.approved)
+        evidence: s.evidence
+          .filter((e: any) => e.data.productId === id)
           .map((e: any) => ({ id: e.id, title: e.data.title, url: e.data.url, claim: e.data.claim, limitations: e.data.limitations, access: e.data.access })),
         platformBudgets: writingBudgets(p.data.affiliateUrl),
-        workflow: "Write X and Threads drafts within platformBudgets, then call save_drafts. sourceIds may only contain approvedEvidence ids.",
+        workflow: "Write X and Threads drafts within platformBudgets, then call save_drafts. sourceIds may only contain ids from evidence. Respect each source's verdict and limitations: never present an uncertain or unsupported finding as proven.",
       };
     },
   },
   {
     name: "save_drafts",
     title: "Save drafts",
-    description: "Save drafts directly: creates one X and one Threads draft post. Validated for exact affiliate URL once per platform, affiliate disclosure in that segment, lengths, and approved evidence IDs. Product must be confirmed.",
+    description: "Save drafts directly: creates one X and one Threads draft post. Validated for exact affiliate URL once per platform, affiliate disclosure in that segment, lengths, and this product's evidence IDs.",
     inputSchema: S.obj(
       {
         productId: S.str("Product ID"),
@@ -507,7 +500,7 @@ export const tools: Tool[] = [
             sourceIds: S.arr({ type: "string" }, "Approved evidence IDs used"),
             warnings: S.arr({ type: "string" }, "Review notes"),
             area: S.str("Area", { enum: areaKeys }),
-            evidenceLevel: S.str("Level bukti (riset-* needs approved evidence)", { enum: evidenceLevelKeys }),
+            evidenceLevel: S.str("Level bukti (riset-* needs cited evidence)", { enum: evidenceLevelKeys }),
             series: S.str("Content series", { enum: seriesKeys }),
           },
           ["title", "x", "threads", "sourceIds", "warnings", "area", "evidenceLevel", "series"],
@@ -521,16 +514,14 @@ export const tools: Tool[] = [
   {
     name: "list_evidence",
     title: "List evidence",
-    description: "Saved evidence records, optionally for one product or approval state.",
-    inputSchema: S.obj({ productId: S.str("Product ID"), approved: S.bool("Filter by approval"), ...page }),
+    description: "Saved evidence records, optionally for one product.",
+    inputSchema: S.obj({ productId: S.str("Product ID"), ...page }),
     annotations: READ,
     async run(args, ctx) {
       const s = await state(ctx);
       return paged(
         s.evidence.filter(
-          (e: any) =>
-            (!args.productId || e.data.productId === args.productId) &&
-            (args.approved === undefined || e.data.approved === args.approved),
+          (e: any) => !args.productId || e.data.productId === args.productId,
         ),
         args,
       );
@@ -547,7 +538,7 @@ export const tools: Tool[] = [
   {
     name: "update_evidence",
     title: "Update evidence",
-    description: "Change evidence fields (e.g. assess and approve, or revoke approval). Changing evidence resets approved posts that use it to draft.",
+    description: "Change evidence fields (e.g. claim, limitations, verdict). Changing evidence resets approved posts that use it to draft.",
     inputSchema: S.obj({ evidenceId: S.str("Evidence ID"), ...evidenceFields }, ["evidenceId"]),
     annotations: WRITE,
     run: (args, ctx) => update(ctx, "evidence", need(args, "evidenceId"), pick(args, Object.keys(evidenceFields))),

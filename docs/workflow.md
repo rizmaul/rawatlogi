@@ -10,7 +10,7 @@ From Research library or Writing studio, open a new session. Select the product 
 
 The planner supports optional instructions about the kinds of questions/topics wanted, AI-generated suggestions, manually added topics, and editing/removing topics before starting. Research topics may include optional English publication-search terms. Up to ten topics can be started together, with a separate session/job for each.
 
-Writing requires a confirmed product. Guidance is preserved with each session. Queued topics remain queued until the API worker can process them; in-progress sessions show their current stage and retain their results after navigation/reload.
+Guidance is preserved with each session. Queued topics remain queued until the API worker can process them; in-progress sessions show their current stage and retain their results after navigation/reload.
 
 ## Research boundary
 
@@ -18,11 +18,11 @@ The API plans a search query if needed. The application retrieves actual publica
 
 Metadata-only sources and abstracts are labeled. A title alone does not establish a study outcome. Ingredient studies are not proof about every finished product containing that ingredient. Seller claims and registration information are not substitutes for clinical evidence.
 
-Research reports remain unreviewed. Opening Review & link prepares an evidence form; the user must read the source, record the claim/applicability/limitations, assess it, and explicitly approve it before writing may use it as scientific support.
+Saved evidence records the source, claim, applicability, limitations and verdict. There is no approval step: writing may cite any evidence saved for the product, and must respect its verdict and limitations.
 
 ## Writing and publication
 
-Each writing topic produces distinct editable X and Threads draft packages. Only approved evidence supports scientific claims. Missing evidence leads to a cautious introduction and review warnings rather than invented benefits or personal experience. Affiliate disclosure remains required before approval.
+Each writing topic produces distinct editable X and Threads draft packages. Only saved evidence for the product supports scientific claims. Missing evidence leads to a cautious introduction and review warnings rather than invented benefits or personal experience. Affiliate disclosure remains required before approval.
 
 The calendar uses Jakarta time. Scheduling records a plan; it does not publish. Copy the text, post manually, and save the real published URL afterward. Published records preserve their history.
 

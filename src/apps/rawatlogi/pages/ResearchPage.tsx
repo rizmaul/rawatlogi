@@ -13,7 +13,7 @@ export function ResearchPage({ workspace }: { workspace: Workspace }) {
   const resultPage = usePaged(results, 10, results);
   return (
     <>
-      <PageHead eyebrow="Research" title="Evidence library" lede="Sources from Europe PMC and PubMed, each claim assessed before it can be cited.">
+      <PageHead eyebrow="Research" title="Evidence library" lede="Sources from Europe PMC and PubMed, each saved with its claim, limitations and verdict, ready to cite.">
         <button
           className="primary"
           disabled={!state.products.length}
@@ -98,9 +98,7 @@ export function ResearchPage({ workspace }: { workspace: Workspace }) {
                 {e.data.year}
                 {e.data.access === "abstract" ? " · abstract" : " · full text"}
               </span>
-              <Tag tone={e.data.approved ? "green" : "amber"}>
-                {e.data.approved ? "approved" : e.data.verdict}
-              </Tag>
+              <Tag tone={e.data.verdict === "supported" ? "green" : "amber"}>{e.data.verdict}</Tag>
             </button>
           ))}
         </div>

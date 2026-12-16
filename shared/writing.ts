@@ -4,7 +4,7 @@ import { evidenceLevelIssue } from './brand.ts';
 export function writingContractIssues(result: DraftResult, affiliateUrl: string, allowedSourceIds: string[]) {
   const issues: string[] = [];
   const allowed = new Set(allowedSourceIds);
-  if (result.sourceIds.some(id => !allowed.has(id))) issues.push('Only cite supplied approved evidence IDs.');
+  if (result.sourceIds.some(id => !allowed.has(id))) issues.push('Only cite the supplied evidence IDs for this product.');
   const levelIssue = evidenceLevelIssue(result.evidenceLevel, result.sourceIds);
   if (levelIssue) issues.push(levelIssue);
   for (const platform of ['x', 'threads'] as const) {

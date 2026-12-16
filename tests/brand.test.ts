@@ -13,9 +13,9 @@ const draft = {
   warnings: [],
 };
 
-test("Level bukti: riset labels need approved evidence, concept labels cannot cite it", () => {
+test("Level bukti: riset labels need linked evidence, concept labels cannot cite it", () => {
   assert.equal(evidenceLevelIssue("ilustrasi-konsep", []), null);
-  assert.match(evidenceLevelIssue("riset-terbatas", [])!, /needs approved evidence/);
+  assert.match(evidenceLevelIssue("riset-terbatas", [])!, /needs linked evidence/);
   assert.match(evidenceLevelIssue("ilustrasi-konsep", ["e1"])!, /contradicts/);
   assert.equal(evidenceLevelIssue("riset-kuat", ["e1"]), null);
   assert.equal(evidenceLevelIssue(null, []), null);
@@ -23,7 +23,7 @@ test("Level bukti: riset labels need approved evidence, concept labels cannot ci
 
 test("writing contract flags a wrong Level bukti so the repair pass fixes it", () => {
   assert.deepEqual(writingContractIssues({ ...draft, evidenceLevel: "ilustrasi-konsep" }, url, []), []);
-  assert.match(writingContractIssues({ ...draft, evidenceLevel: "riset-kuat" }, url, []).join(" "), /needs approved evidence/);
+  assert.match(writingContractIssues({ ...draft, evidenceLevel: "riset-kuat" }, url, []).join(" "), /needs linked evidence/);
 });
 
 test("approved posts cannot carry a riset label without sources; hashtags come from labels", () => {

@@ -22,7 +22,6 @@ export function ProductDetailPage({ workspace }: { workspace: Workspace }) {
     relatedPosts,
     navigate,
     newPost,
-    approved,
   } = workspace;
   const evidencePage = usePaged(relatedEvidence, 5, product?.id);
   const postPage = usePaged(relatedPosts, 5, product?.id);
@@ -48,11 +47,6 @@ export function ProductDetailPage({ workspace }: { workspace: Workspace }) {
         <div>
           <div className="row">
             <Tag>{product.data.category}</Tag>
-            <Tag tone={product.data.confirmed ? "green" : "amber"}>
-              {product.data.confirmed
-                ? "Product confirmed"
-                : "Needs confirmation"}
-            </Tag>
           </div>
           <h2>{product.data.name}</h2>
           <p>
@@ -148,9 +142,7 @@ export function ProductDetailPage({ workspace }: { workspace: Workspace }) {
                         {e.data.access === "abstract" ? "abstract" : "full text"}
                       </span>
                     </span>
-                    <Tag tone={e.data.approved ? "green" : "amber"}>
-                      {e.data.approved ? "approved" : e.data.verdict}
-                    </Tag>
+                    <Tag tone={e.data.verdict === "supported" ? "green" : "amber"}>{e.data.verdict}</Tag>
                   </button>
                 ))}
               </div>

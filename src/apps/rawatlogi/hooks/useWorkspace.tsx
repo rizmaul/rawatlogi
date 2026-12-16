@@ -139,7 +139,6 @@ export function useWorkspace() {
   function download() {
     window.open(API_BASE + "/export", "_blank", "noopener,noreferrer");
   }
-  const approved = state.evidence.filter((e) => e.data.approved).length;
   const scheduled = state.posts.filter(
     (p) => p.data.scheduledAt && p.data.status !== "published",
   ).length;
@@ -226,7 +225,6 @@ export function useWorkspace() {
     newPost,
     openPost,
     download,
-    approved,
     scheduled,
     nav,
     headings,

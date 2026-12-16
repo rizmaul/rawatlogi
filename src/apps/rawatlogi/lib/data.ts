@@ -38,7 +38,6 @@ export const blankProduct: Product = {
   notes: "",
   price: null,
   commission: null,
-  confirmed: false,
   imageId: null,
 };
 export const blankEvidence: Evidence = {
@@ -54,7 +53,6 @@ export const blankEvidence: Evidence = {
   claim: "",
   limitations: "",
   verdict: "unreviewed",
-  approved: false,
 };
 export const blankPost: Post = {
   productId: "",

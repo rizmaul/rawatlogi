@@ -28,32 +28,12 @@ test("affiliate and source URLs reject executable protocols", () => {
     true,
   );
 });
-test("a claim cannot be approved without a supported verdict and limitations", () => {
-  const e = {
-    productId: "p",
-    title: "Study",
-    url: "https://pubmed.ncbi.nlm.nih.gov/1/",
-    approved: true,
-  };
-  assert.equal(evidenceSchema.safeParse(e).success, false);
-  assert.equal(
-    evidenceSchema.safeParse({
-      ...e,
-      claim: "Specific finding",
-      limitations: "Ingredient evidence; formulation may differ",
-      verdict: "supported",
-    }).success,
-    true,
-  );
-  assert.equal(
-    evidenceSchema.safeParse({
-      ...e,
-      claim: "Specific finding",
-      limitations: "Limitations",
-      verdict: "uncertain",
-    }).success,
-    false,
-  );
+test("evidence needs no approval: any saved source is valid, and approval flags are dropped", () => {
+  const e = { productId: "p", title: "Study", url: "https://pubmed.ncbi.nlm.nih.gov/1/" };
+  const parsed = evidenceSchema.safeParse({ ...e, verdict: "uncertain", approved: true });
+  assert.equal(parsed.success, true);
+  assert.equal("approved" in parsed.data!, false);
+  assert.equal(evidenceSchema.parse(e).verdict, "unreviewed");
 });
 test("drafts may be long, approval enforces length and affiliate disclosure", () => {
   const post = {

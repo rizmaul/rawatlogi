@@ -2,7 +2,6 @@ import { Field } from "../ui";
 import type { RecordFormContext } from "./types";
 export function EvidenceForm({ form }: { form: RecordFormContext }) {
   const { data, set, readOnly, state, sources, product, copy, editing } = form;
-  const approvalRequirements=[data.verdict!=='supported'?'Set the assessment to “supported”.':'',!data.claim.trim()?'Write the specific claim this source supports.':'',!data.limitations.trim()?'Record the limitations and applicability.':''].filter(Boolean);
   return (
     <>
       <Field label="Linked product">
@@ -79,57 +78,30 @@ export function EvidenceForm({ form }: { form: RecordFormContext }) {
         <textarea
           rows={4}
           value={data.claim}
-          onChange={(e) => {
-            set("claim", e.target.value);
-            set("approved", false);
-          }}
+          onChange={(e) => set("claim", e.target.value)}
         />
       </Field>
       <Field label="Limitations, uncertainty & applicability">
         <textarea
           rows={4}
           value={data.limitations}
-          onChange={(e) => {
-            set("limitations", e.target.value);
-            set("approved", false);
-          }}
+          onChange={(e) => set("limitations", e.target.value)}
           placeholder="What does this study not establish about this product?"
         />
       </Field>
       <Field label="Your assessment">
         <select
           value={data.verdict}
-          onChange={(e) => {
-            set("verdict", e.target.value);
-            set("approved", false);
-          }}
+          onChange={(e) => set("verdict", e.target.value)}
         >
           {["unreviewed", "supported", "uncertain", "unsupported"].map((s) => (
             <option key={s}>{s}</option>
           ))}
         </select>
       </Field>
-      <div id="evidence-approval-help" className="approval-help" role="status">
-        <strong>{approvalRequirements.length?'Before you can approve this claim':'This claim is ready for your approval'}</strong>
-        {approvalRequirements.length>0&&<ul>{approvalRequirements.map(item=><li key={item}>{item}</li>)}</ul>}
-        <p>You can save this source without approval. Approval is only needed before AI drafting can use its scientific claim.</p>
-      </div>
-      <label className="check-field">
-        <input
-          type="checkbox"
-          disabled={approvalRequirements.length>0}
-          aria-describedby="evidence-approval-help"
-          checked={data.approved}
-          onChange={(e) => set("approved", e.target.checked)}
-        />
-        <span>
-          I reviewed this source and approve the recorded claim, with its
-          limitations, for drafting.
-        </span>
-      </label>
       <p className="fine-print">
-        Editing linked evidence returns approved, unpublished posts to draft for
-        another review.
+        Saved evidence can be cited in drafts right away. Editing linked evidence returns approved, unpublished posts to
+        draft for another review.
       </p>
     </>
   );

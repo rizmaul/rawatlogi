@@ -94,12 +94,11 @@ test("MCP: auth, handshake, tool listing and the full Claude-driven workflow", a
     assert.equal(discovery.data.existingProducts[0].posts, 0);
     assert.ok(discovery.data.searchHints.sources.includes("site:femaledaily.com"));
     assert.ok(Array.isArray(discovery.data.instructions) && discovery.data.instructions.length >= 5);
-    // Writing requires a confirmed product.
-    assert.equal((await tool("save_drafts", { productId, topic: { title: "Cek varian" }, draft })).isError, true);
-    await tool("update_product", { productId, confirmed: true });
+    // Products need no confirmation: the brief is ready as soon as the product exists.
     const brief = await tool("get_writing_brief", { productId });
     assert.ok(brief.data.platformBudgets.x);
-    assert.deepEqual(brief.data.approvedEvidence, []);
+    assert.deepEqual(brief.data.evidence, []);
+    assert.equal("productConfirmed" in brief.data, false);
     // Invented evidence IDs and missing disclosure are rejected.
     assert.equal((await tool("save_drafts", { productId, topic: { title: "Cek varian" }, draft: { ...draft, sourceIds: ["fake"] } })).isError, true);
     const writing = await tool("save_drafts", { productId, topic: { title: "Cek varian" }, draft });
@@ -116,13 +115,18 @@ test("MCP: auth, handshake, tool listing and the full Claude-driven workflow", a
     const researchBrief = await tool("get_research_brief", { productId, focus: "ceramide barrier" });
     assert.equal(researchBrief.isError, false, researchBrief.text);
     assert.ok(researchBrief.data.searchHints.sources.includes("site:europepmc.org"));
-    assert.ok(Array.isArray(researchBrief.data.instructions) && researchBrief.data.instructions.length >= 5);
+    assert.ok(Array.isArray(researchBrief.data.instructions) && researchBrief.data.instructions.length >= 4);
 
-    const evidence = await tool("create_evidence", { productId, title: "Ceramide trial", url: "https://europepmc.org/article/PMC/PMC1", sourceId: "PMC1", claim: "Narrow finding", limitations: "Small trial", verdict: "supported", approved: false });
+    const evidence = await tool("create_evidence", { productId, title: "Ceramide trial", url: "https://europepmc.org/article/PMC/PMC1", sourceId: "PMC1", claim: "Narrow finding", limitations: "Small trial", verdict: "uncertain" });
     assert.equal(evidence.isError, false, evidence.text);
     const saved = await tool("get_product", { productId });
     assert.equal(saved.data.evidence.length, 1);
-    assert.equal(saved.data.evidence[0].data.approved, false);
+    assert.equal("approved" in saved.data.evidence[0].data, false);
+    // Saved evidence is usable right away: it appears in the brief and can be cited.
+    const cited = await tool("get_writing_brief", { productId });
+    assert.equal(cited.data.evidence[0].id, evidence.data.id);
+    const withSource = await tool("save_drafts", { productId, draft: { ...draft, sourceIds: [evidence.data.id], evidenceLevel: "riset-terbatas" } });
+    assert.equal(withSource.isError, false, withSource.text);
     assert.equal(saved.data.sessions, undefined);
     const snapshot = await tool("export_workspace");
     assert.equal(snapshot.data.sessions.length, 0);

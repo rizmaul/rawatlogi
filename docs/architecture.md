@@ -29,7 +29,7 @@ Rawatlogi no longer runs AI itself: Claude writes drafts over MCP and `worker/ra
 
 ## Data model
 
-`records` contains products, evidence, and posts. Products store manual facts, affiliate URLs, and optional image IDs. Evidence links a product to a source, assessed claim, limitations, and explicit approval. Posts link product/evidence to platform text, schedule, status, and published URL.
+`records` contains products, evidence, and posts. Products store manual facts, affiliate URLs, and optional image IDs. Evidence links a product to a source, assessed claim, limitations and verdict. Products and evidence need no confirmation or approval: once saved they can be used in drafts. Posts link product/evidence to platform text, schedule, status, and published URL.
 
 `jobs` stores queued/running/completed/failed work, immutable task snapshots, an ownership token, results/errors, and timestamps. `sessions` links each research/writing topic to one job, product, guidance, progress, sources, report or post IDs, and timestamps. `app_settings` contains encrypted API settings; it is not exported through public workspace state.
 

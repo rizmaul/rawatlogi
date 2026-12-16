@@ -21,11 +21,10 @@ export const productSchema = z.object({
   notes: text.max(6000).default(""),
   price: z.number().nonnegative().nullable().default(null),
   commission: z.number().min(0).max(100).nullable().default(null),
-  confirmed: z.boolean().default(false),
   imageId: z.string().uuid().nullable().default(null),
 });
-export const evidenceSchema = z
-  .object({
+// Saved evidence is usable as soon as it exists: there is no separate approval step.
+export const evidenceSchema = z.object({
     productId: text.min(1),
     title: text.min(1).max(1000),
     url: httpUrl,
@@ -40,14 +39,6 @@ export const evidenceSchema = z
     verdict: z
       .enum(["unreviewed", "supported", "uncertain", "unsupported"])
       .default("unreviewed"),
-    approved: z.boolean().default(false),
-  })
-  .superRefine((v, ctx) => {
-    if (v.approved && (v.verdict !== "supported" || !v.claim || !v.limitations))
-      ctx.addIssue({
-        code: "custom",
-        message: "Approval requires a supported claim and recorded limitations",
-      });
   });
 export const postSchema = z
   .object({

@@ -259,14 +259,10 @@ async function validateLinks(
       );
     return;
   }
-  if (!p!.data.confirmed && data.status !== "draft")
-    fail("Confirm the exact product and variant before approving content.");
   for (const id of data.sourceIds) {
     const source = await get<Evidence>(db, id, "evidence");
     if (source.data.productId !== data.productId)
       fail("A source belongs to a different product.");
-    if (data.status !== "draft" && !source.data.approved)
-      fail("A linked claim is not approved. Review the evidence first.");
   }
 }
 app.post("/api/records/:kind", async (c) => {
@@ -384,7 +380,7 @@ app.delete("/api/records/:kind/:id", async (c) => {
     )
   )
     fail(
-      "This evidence is linked to a post. Keep its history; revoke approval instead.",
+      "This evidence is linked to a post. Unlink it from the post first, or keep it for traceability.",
     );
   if (kind === "post" && record.data.status === "published")
     fail("Published records cannot be deleted.");

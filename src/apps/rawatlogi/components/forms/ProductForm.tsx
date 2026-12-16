@@ -112,17 +112,6 @@ export function ProductForm({ form }: { form: RecordFormContext }) {
           onChange={(e) => set("notes", e.target.value)}
         />
       </Field>
-      <label className="check-field">
-        <input
-          type="checkbox"
-          checked={data.confirmed}
-          onChange={(e) => set("confirmed", e.target.checked)}
-        />
-        <span>
-          I have confirmed the exact product and variant against the product
-          source.
-        </span>
-      </label>
     </>
   );
 }
