@@ -48,6 +48,23 @@ Generasi tidak lagi memakai Codex CLI atau login ChatGPT. Konfigurasi Codex glob
 - [MCP server: kontrol oleh Claude / AI lain](docs/mcp.md)
 - [Brand Rawatlogi: design system, playbook media sosial, kanvas Claude Design](brand/README.md)
 
+## Scraper katalog fashion
+
+`npm run scrape` mengambil nama, harga, warna, link, dan URL gambar produk dari situs Indonesia Zara, Pull&Bear, Bershka, Stradivarius, Massimo Dutti, Erigo, Cottonink, This Is April, Buttonscarves, dan Thenblank. Hasilnya ditulis ke `data/catalog/<brand>.json` dan `data/catalog/all.json` (folder `data/` tidak masuk git).
+
+```powershell
+npm run scrape -- zara erigo --limit 50 --images
+```
+
+- `--limit N`: maksimal produk per brand (default 100).
+- `--images`: unduh gambar ke `data/catalog/images/<brand>/` (`--images-per-product N`, default 1).
+- `--category id`: ambil kategori tertentu saja (Zara dan brand Inditex).
+- `--delay ms`: jeda antar-request (default 1500).
+
+Untuk melihat hasilnya, jalankan `npm run catalog` lalu buka http://127.0.0.1:5180. Halaman ini membaca semua file `data/catalog/<brand>.json` (tombol Refresh memuat ulang tanpa restart), dengan pencarian, filter brand/kategori/harga/diskon, urutan, galeri foto, link ke toko, dan tombol salin caption.
+
+Scraper mematuhi `robots.txt`, memberi jeda antar-request, dan berhenti jika situs menolak akses (403). Uniqlo tidak disertakan karena menolak request non-browser. Foto produk adalah milik brand: gunakan sebagai referensi, bukan untuk di-repost apa adanya.
+
 ## Verifikasi dan batasan
 
 `npm run build` memeriksa sintaks worker, TypeScript, dan build UI. `npm test` mencakup kontrak provider, enkripsi settings, sesi dengan D1 terisolasi, penyimpanan gambar, routing, paginasi, dan aturan tinjauan klaim.

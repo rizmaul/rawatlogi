@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product catalogue</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #fff; --ink: #1c1b19; --muted: #6d6a64; --line: #e4e1da;
+    --accent: #1c1b19; --sale: #c2410c; --chip: #efede8; --radius: 10px;
+    font-family: Inter, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151514; --panel: #1f1e1c; --ink: #f1efe9; --muted: #a09c94; --line: #33312d;
+            --accent: #f1efe9; --sale: #fb923c; --chip: #2a2926; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
+           backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: 14px 24px; }
+  .top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 17px; margin: 0 12px 0 0; letter-spacing: -0.01em; }
+  input, select, button { font: inherit; font-size: 14px; color: var(--ink); }
+  input[type=search], input[type=number], select {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  input[type=search] { flex: 1 1 260px; min-width: 200px; }
+  input[type=number] { width: 120px; }
+  label.toggle { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { border: 1px solid var(--line); background: var(--chip); border-radius: 999px; padding: 4px 11px;
+          cursor: pointer; font-size: 13px; }
+  .chip[aria-pressed=true] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .chip span { opacity: .6; margin-left: 4px; }
+  .meta { color: var(--muted); font-size: 13px; margin-left: auto; }
+  main { padding: 20px 24px 60px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+          cursor: pointer; display: flex; flex-direction: column; text-align: left; padding: 0; }
+  .card:hover { border-color: var(--muted); }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .thumb { aspect-ratio: 3 / 4; background: var(--chip); position: relative; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .noimg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 12px; }
+  .badge { position: absolute; top: 8px; left: 8px; background: var(--sale); color: #fff; font-size: 11px;
+           font-weight: 600; padding: 2px 7px; border-radius: 999px; }
+  .body { padding: 10px 12px 12px; display: grid; gap: 4px; }
+  .brand { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .name { font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .price { font-size: 14px; font-weight: 600; }
+  .price s { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 12px; }
+  .price .now { color: var(--sale); }
+  .more { display: block; margin: 28px auto 0; padding: 9px 18px; border-radius: 8px; border: 1px solid var(--line);
+          background: var(--panel); cursor: pointer; }
+  .empty { text-align: center; color: var(--muted); padding: 80px 20px; }
+  dialog { border: none; border-radius: 14px; padding: 0; width: min(980px, 94vw); max-height: 92vh;
+           background: var(--panel); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / .55); }
+  .detail { display: grid; grid-template-columns: 1.2fr 1fr; max-height: 92vh; }
+  .gallery { background: var(--chip); display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .gallery .main { width: 100%; height: 100%; max-height: 80vh; object-fit: contain; display: block; min-height: 0; }
+  @media (max-width: 760px) {
+    .detail { grid-template-columns: 1fr; overflow: auto; }
+    .gallery { grid-template-rows: auto auto; overflow: visible; }
+    .gallery .main { height: 50vh; }
+  }
+  .strip { display: flex; gap: 6px; overflow-x: auto; padding: 8px; }
+  .strip img { width: 54px; height: 72px; object-fit: cover; border-radius: 6px; cursor: pointer; opacity: .6;
+               border: 2px solid transparent; }
+  .strip img[aria-current=true] { opacity: 1; border-color: var(--accent); }
+  .info { padding: 24px; overflow: auto; display: grid; gap: 12px; align-content: start; }
+  .info h2 { font-size: 20px; margin: 0; line-height: 1.25; }
+  .info .price { font-size: 18px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .btn { border: 1px solid var(--line); background: var(--chip); border-radius: 8px; padding: 8px 12px;
+         cursor: pointer; text-decoration: none; color: var(--ink); font-size: 14px; }
+  .btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .close { position: absolute; top: 10px; right: 12px; border: none; background: var(--panel); border-radius: 999px;
+           width: 32px; height: 32px; cursor: pointer; font-size: 18px; }
+  .note { font-size: 12px; color: var(--muted); }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--accent);
+           color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Product catalogue</h1>
+    <input type="search" id="q" placeholder="Search name, colour, category…" aria-label="Search">
+    <select id="category" aria-label="Category"><option value="">All categories</option></select>
+    <input type="number" id="min" placeholder="Min Rp" min="0" step="10000" aria-label="Minimum price">
+    <input type="number" id="max" placeholder="Max Rp" min="0" step="10000" aria-label="Maximum price">
+    <label class="toggle"><input type="checkbox" id="sale"> On sale</label>
+    <select id="sort" aria-label="Sort">
+      <option value="recent">Newest scraped</option>
+      <option value="price-asc">Price: low to high</option>
+      <option value="price-desc">Price: high to low</option>
+      <option value="discount">Biggest discount</option>
+      <option value="name">Name A–Z</option>
+    </select>
+    <button class="btn" id="reload" title="Reload data from disk">Refresh</button>
+  </div>
+  <div class="top">
+    <div class="chips" id="brands"></div>
+    <div class="meta" id="count"></div>
+  </div>
+</header>
+<main>
+  <div class="grid" id="grid"></div>
+  <button class="more" id="more" hidden>Show more</button>
+  <div class="empty" id="empty" hidden></div>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <button class="close" id="close" aria-label="Close">×</button>
+  <div class="detail">
+    <div class="gallery"><img class="main" id="dlg-img" alt=""><div class="strip" id="dlg-strip"></div></div>
+    <div class="info">
+      <div class="brand" id="dlg-brand"></div>
+      <h2 id="dlg-title"></h2>
+      <div class="price" id="dlg-price"></div>
+      <dl id="dlg-meta"></dl>
+      <div class="actions">
+        <a class="btn primary" id="dlg-link" target="_blank" rel="noopener noreferrer">Open in store ↗</a>
+        <button class="btn" id="dlg-caption">Copy caption</button>
+        <button class="btn" id="dlg-imgurl">Copy image URL</button>
+      </div>
+      <p class="note">Product photos belong to the brand. Use them as reference for your own content.</p>
+    </div>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const PAGE_SIZE = 60;
+const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+const $ = (id) => document.getElementById(id);
+const state = { all: [], brands: new Set(), shown: PAGE_SIZE, current: null, imgIndex: 0 };
+
+const safeUrl = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null);
+const images = (p) => {
+  const local = (p.localImages || []).map((f) => '/local/' + f.split('/').map(encodeURIComponent).join('/'));
+  const remote = (p.images || []).map(safeUrl).filter(Boolean);
+  return [...local, ...remote.slice(local.length)];
+};
+const discount = (p) => (p.price && p.originalPrice ? 1 - p.price / p.originalPrice : 0);
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'text') e.textContent = v; else e.setAttribute(k, v);
+  }
+  e.append(...kids.filter(Boolean));
+  return e;
+}
+
+function priceNode(p) {
+  const box = el('div', { class: 'price' });
+  if (!p.price) { box.textContent = 'No price'; return box; }
+  if (p.originalPrice) {
+    box.append(el('span', { class: 'now', text: rupiah.format(p.price) }), el('s', { text: rupiah.format(p.originalPrice) }));
+  } else box.textContent = rupiah.format(p.price);
+  return box;
+}
+
+function filtered() {
+  const q = $('q').value.trim().toLowerCase();
+  const cat = $('category').value;
+  const min = Number($('min').value) || 0;
+  const max = Number($('max').value) || Infinity;
+  const sale = $('sale').checked;
+  const list = state.all.filter((p) => {
+    if (state.brands.size && !state.brands.has(p.brand)) return false;
+    if (cat && p.category !== cat) return false;
+    if (sale && !p.originalPrice) return false;
+    if ((min || max !== Infinity) && (!p.price || p.price < min || p.price > max)) return false;
+    if (q) {
+      const hay = [p.name, p.brand, p.category, ...(p.colors || []), ...(p.tags || [])].join(' ').toLowerCase();
+      if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
+    }
+    return true;
+  });
+  const sort = $('sort').value;
+  const by = {
+    recent: (a, b) => String(b.scrapedAt).localeCompare(String(a.scrapedAt)),
+    'price-asc': (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity),
+    'price-desc': (a, b) => (b.price ?? -1) - (a.price ?? -1),
+    discount: (a, b) => discount(b) - discount(a),
+    name: (a, b) => a.name.localeCompare(b.name),
+  }[sort];
+  return list.sort(by);
+}
+
+function card(p) {
+  const imgs = images(p);
+  const thumb = el('div', { class: 'thumb' });
+  if (imgs[0]) {
+    let i = 0;
+    const img = el('img', { src: imgs[0], alt: p.name, loading: 'lazy', referrerpolicy: 'no-referrer' });
+    // try the next photo before giving up (a saved file can be bad, a remote one can be gone)
+    img.onerror = () => {
+      if (++i < imgs.length) { img.src = imgs[i]; return; }
+      img.remove(); thumb.prepend(el('div', { class: 'noimg', text: 'Image unavailable' }));
+    };
+    thumb.append(img);
+  } else thumb.append(el('div', { class: 'noimg', text: 'No image' }));
+  if (p.originalPrice && p.price) thumb.append(el('span', { class: 'badge', text: `-${Math.round(discount(p) * 100)}%` }));
+  const c = el('button', { class: 'card', type: 'button' }, thumb,
+    el('div', { class: 'body' }, el('div', { class: 'brand', text: p.brand }), el('div', { class: 'name', text: p.name }), priceNode(p)));
+  c.onclick = () => openDetail(p);
+  return c;
+}
+
+function render() {
+  const list = filtered();
+  const grid = $('grid');
+  grid.replaceChildren(...list.slice(0, state.shown).map(card));
+  $('more').hidden = list.length <= state.shown;
+  $('more').textContent = `Show more (${list.length - state.shown} left)`;
+  $('count').textContent = `${list.length} of ${state.all.length} products`;
+  const empty = $('empty');
+  empty.hidden = list.length > 0;
+  empty.textContent = state.all.length
+    ? 'No products match these filters.'
+    : 'No scraped products yet. Run: npm run scrape -- --limit 20 --images';
+}
+
+function renderFilters() {
+  const counts = new Map();
+  for (const p of state.all) counts.set(p.brand, (counts.get(p.brand) || 0) + 1);
+  for (const b of [...state.brands]) if (!counts.has(b)) state.brands.delete(b);
+  $('brands').replaceChildren(...[...counts].sort((a, b) => a[0].localeCompare(b[0])).map(([b, n]) => {
+    const chip = el('button', { class: 'chip', type: 'button', 'aria-pressed': String(state.brands.has(b)) }, b, el('span', { text: String(n) }));
+    chip.onclick = () => {
+      state.brands.has(b) ? state.brands.delete(b) : state.brands.add(b);
+      chip.setAttribute('aria-pressed', String(state.brands.has(b)));
+      state.shown = PAGE_SIZE; render();
+    };
+    return chip;
+  }));
+  const sel = $('category');
+  const keep = sel.value;
+  const cats = [...new Set(state.all.map((p) => p.category).filter(Boolean))].sort();
+  sel.replaceChildren(el('option', { value: '', text: 'All categories' }), ...cats.map((c) => el('option', { value: c, text: c })));
+  sel.value = cats.includes(keep) ? keep : '';
+}
+
+function showImage(i) {
+  const imgs = images(state.current);
+  state.imgIndex = i;
+  $('dlg-img').src = imgs[i] || '';
+  $('dlg-img').alt = state.current.name;
+  [...$('dlg-strip').children].forEach((t, j) => t.setAttribute('aria-current', String(j === i)));
+}
+
+function openDetail(p) {
+  state.current = p;
+  const imgs = images(p);
+  $('dlg-brand').textContent = p.brand;
+  $('dlg-title').textContent = p.name;
+  $('dlg-price').replaceWith(Object.assign(priceNode(p), { id: 'dlg-price' }));
+  const rows = [
+    ['Category', p.category], ['Colours', (p.colors || []).join(', ')], ['Tags', (p.tags || []).slice(0, 8).join(', ')],
+    ['Images', String(imgs.length)], ['Scraped', p.scrapedAt ? new Date(p.scrapedAt).toLocaleString('id-ID') : null],
+  ].filter(([, v]) => v);
+  $('dlg-meta').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
+  const link = safeUrl(p.url);
+  $('dlg-link').hidden = !link;
+  if (link) $('dlg-link').href = link;
+  $('dlg-strip').replaceChildren(...imgs.map((src, i) => {
+    const t = el('img', { src, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+    t.onclick = () => showImage(i);
+    t.onerror = () => { t.hidden = true; if (state.imgIndex === i && i + 1 < imgs.length) showImage(i + 1); };
+    return t;
+  }));
+  showImage(0);
+  $('dlg').showModal();
+}
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+async function copy(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); } catch { toast('Copy failed'); }
+}
+
+$('dlg-caption').onclick = () => {
+  const p = state.current;
+  const price = p.price ? (p.originalPrice ? `${rupiah.format(p.price)} (was ${rupiah.format(p.originalPrice)})` : rupiah.format(p.price)) : '';
+  copy([`${p.brand} — ${p.name}`, price, (p.colors || []).length ? `Colours: ${p.colors.join(', ')}` : ''].filter(Boolean).join('\n'), 'Caption copied');
+};
+$('dlg-imgurl').onclick = () => {
+  const remote = (state.current.images || []).map(safeUrl).filter(Boolean);
+  copy(remote[state.imgIndex] || remote[0] || '', 'Image URL copied');
+};
+$('close').onclick = () => $('dlg').close();
+$('dlg').addEventListener('click', (e) => { if (e.target === $('dlg')) $('dlg').close(); });
+$('dlg').addEventListener('keydown', (e) => {
+  const n = images(state.current || {}).length;
+  if (!n) return;
+  if (e.key === 'ArrowRight') showImage((state.imgIndex + 1) % n);
+  if (e.key === 'ArrowLeft') showImage((state.imgIndex - 1 + n) % n);
+});
+$('more').onclick = () => { state.shown += PAGE_SIZE; render(); };
+for (const id of ['q', 'category', 'min', 'max', 'sale', 'sort']) {
+  $(id).addEventListener('input', () => { state.shown = PAGE_SIZE; render(); });
+}
+
+async function load() {
+  const res = await fetch('/api/products');
+  state.all = await res.json();
+  renderFilters();
+  render();
+}
+$('reload').onclick = () => load().then(() => toast(`Loaded ${state.all.length} products`));
+load();
+</script>
+</body>
+</html>

@@ -16,3 +16,6 @@ coverage/
 
 # Local production database exports
 backups/
+
+# Scraped catalogue data and images
+data/
