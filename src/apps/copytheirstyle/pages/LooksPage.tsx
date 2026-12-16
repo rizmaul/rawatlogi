@@ -1,8 +1,9 @@
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { aesthetics } from "../../../../shared/copytheirstyle/brand";
 import type { Workspace } from "../useWorkspace";
 import { Empty, Link, Tag, Thumb } from "../components/ui";
+import { matchesQuery, Pagination, SearchInput, usePaged } from "../components/Pager";
 
 export function LookTile({ ws, id }: { ws: Workspace; id: string }) {
   const l = ws.look(id)!;
@@ -28,7 +29,10 @@ export function LookTile({ ws, id }: { ws: Workspace; id: string }) {
 
 export function LooksPage({ ws }: { ws: Workspace }) {
   const [query, setQuery] = useState("");
-  const looks = ws.state.looks.filter((l) => `${l.data.title} ${l.data.inspiration} ${l.data.occasion}`.toLowerCase().includes(query.toLowerCase().trim()));
+  const looks = ws.state.looks.filter((l) =>
+    matchesQuery(query, [l.data.title, l.data.inspiration, l.data.occasion, l.data.description, ...l.data.pieces.map((p) => p.piece)]),
+  );
+  const paged = usePaged(looks, 12, query);
   return (
     <>
       <div className="cts-page-head">
@@ -41,17 +45,17 @@ export function LooksPage({ ws }: { ws: Workspace }) {
         </Link>
       </div>
       <div className="cts-toolbar">
-        <label className="cts-search">
-          <Search size={16} aria-hidden />
-          <input aria-label="Search looks" placeholder="Title, who wore it, occasion" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
+        <SearchInput value={query} onChange={setQuery} label="Search looks" placeholder="Title, who wore it, occasion, piece" />
       </div>
       {looks.length ? (
-        <div className="cts-tiles">
-          {looks.map((l) => (
-            <LookTile key={l.id} ws={ws} id={l.id} />
-          ))}
-        </div>
+        <>
+          <div className="cts-tiles">
+            {paged.items.map((l) => (
+              <LookTile key={l.id} ws={ws} id={l.id} />
+            ))}
+          </div>
+          <Pagination paged={paged} label="Look pages" />
+        </>
       ) : (
         <section className="cts-card">
           <Empty

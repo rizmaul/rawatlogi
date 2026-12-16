@@ -1,6 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
-import { Pagination, usePaged } from "../components/Pager";
+import { Pagination, SearchBar, usePaged } from "../components/Pager";
+import { matchesQuery } from "../lib/catalog";
 import type { Workspace } from "../hooks/useWorkspace";
 import { PageHead } from "../components/ui";
 
@@ -21,16 +22,20 @@ export function StudioPage({ workspace }: { workspace: Workspace }) {
   const [field, setField] = useState<DateField>("createdAt");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [query, setQuery] = useState("");
   const ranged = from || to;
+  const searched = postsFiltered.filter((p) =>
+    matchesQuery(query, [p.data.title, ...p.data.segments, p.data.status, p.data.platform, state.products.find((x) => x.id === p.data.productId)?.data.name]),
+  );
   const shown = ranged
-    ? postsFiltered.filter((p) => {
+    ? searched.filter((p) => {
         const value = field === "createdAt" ? p.createdAt : p.data[field];
         if (!value) return false;
         const day = jakartaDay(value);
         return (!from || day >= from) && (!to || day <= to);
       })
-    : postsFiltered;
-  const posts = usePaged(shown, 10, `${selected}|${field}|${from}|${to}`);
+    : searched;
+  const posts = usePaged(shown, 10, `${selected}|${field}|${from}|${to}|${query}`);
   return (
     <>
       <PageHead eyebrow="Writing" title="Drafts & posts" lede="Claude writes drafts over MCP; you review, approve and schedule them here.">
@@ -47,6 +52,9 @@ export function StudioPage({ workspace }: { workspace: Workspace }) {
             Show all products
           </button>
         )}
+      </div>
+      <div className="toolbar">
+        <SearchBar value={query} onSearch={setQuery} label="Search posts" placeholder="Title, text, product or status" />
       </div>
       <div className="toolbar date-filter" role="group" aria-label="Filter posts by date">
         <label>
@@ -84,8 +92,8 @@ export function StudioPage({ workspace }: { workspace: Workspace }) {
         <div className="data-list">{posts.items.map(postCard)}</div>
       ) : (
         <p className="muted">
-          {ranged
-            ? `No posts ${DATE_FIELDS[field].toLowerCase()} in this date range.`
+          {query || ranged
+            ? "No posts match these filters."
             : "No drafts yet."}
         </p>
       )}

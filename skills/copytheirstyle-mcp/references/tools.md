@@ -7,9 +7,14 @@ All list tools take `page` (1-based) and `pageSize` (max 50, default 20).
 | Area | Tool | Required input | Notes |
 | --- | --- | --- | --- |
 | Overview | `get_workspace_summary` | – | Counts, recent records, next 10 scheduled posts |
-| Products | `list_products` | – | `query`, `category` |
-| | `get_product` | `productId` | Includes looks and posts using it |
-| | `create_product` | `name`, `category`, `affiliateUrl` | Also `brand`, `variant`, `marketplace`, `listingUrl`, `colors`, `sizes`, `material`, `sellerClaims`, `notes`, `price` (IDR), `commission` (%), `confirmed`, `imageId` |
+| Brands | `list_brands` | – | `query`, `origin`. With product/look/post counts |
+| | `get_brand` | `brandId` | Brand with its products, looks and posts |
+| | `create_brand` | `name` | Also `origin` (`local`/`international`), `priceTier` (`budget`/`mid`/`premium`/`luxury`), `website`, `officialStore`, `instagram`, `tiktok` (handles, no @), `description`, `notes`, `logoImageId`. Names unique (case-insensitive) |
+| | `update_brand` | `brandId` | A rename sends approved posts about its products back to draft |
+| | `delete_brand` | `brandId` | Refused while products link it |
+| Products | `list_products` | – | `query`, `category`, `brandId` |
+| | `get_product` | `productId` | Includes its brand and the looks and posts using it |
+| | `create_product` | `name`, `category`, `affiliateUrl` | Also `brandId`, `variant`, `marketplace`, `listingUrl`, `colors`, `sizes`, `material`, `sellerClaims`, `notes`, `price` (IDR), `commission` (%), `confirmed`, `imageId` |
 | | `update_product` | `productId` | Only fields given change. Content edits send linked approved posts back to draft |
 | | `delete_product` | `productId` | Refused while in use |
 | Images | `upload_image` | `imageBase64` or `imageUrl` | With `productId` → product photo; with `lookId` → look reference (internal) |

@@ -8,7 +8,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { Tag } from "../components/ui";
-import { Pagination, usePaged } from "../components/Pager";
+import { useState } from "react";
+import { Pagination, SearchBar, usePaged } from "../components/Pager";
+import { matchesQuery } from "../lib/catalog";
 import type { Workspace } from "../hooks/useWorkspace";
 import { dateTime, rupiah } from "../lib/data";
 import { imageUrl } from "../../../../shared/images";
@@ -23,8 +25,15 @@ export function ProductDetailPage({ workspace }: { workspace: Workspace }) {
     navigate,
     newPost,
   } = workspace;
-  const evidencePage = usePaged(relatedEvidence, 5, product?.id);
-  const postPage = usePaged(relatedPosts, 5, product?.id);
+  // Sub-lists page at 5; their search boxes appear once there is more than one page.
+  const [evidenceQuery, setEvidenceQuery] = useState("");
+  const [postQuery, setPostQuery] = useState("");
+  const evidenceShown = relatedEvidence.filter((e) =>
+    matchesQuery(evidenceQuery, [e.data.title, e.data.claim, e.data.authors, e.data.year, e.data.verdict]),
+  );
+  const postsShown = relatedPosts.filter((p) => matchesQuery(postQuery, [p.data.title, ...p.data.segments, p.data.status, p.data.platform]));
+  const evidencePage = usePaged(evidenceShown, 5, `${product?.id}|${evidenceQuery}`);
+  const postPage = usePaged(postsShown, 5, `${product?.id}|${postQuery}`);
   if (!product) return null;
   return (
     <>
@@ -127,7 +136,12 @@ export function ProductDetailPage({ workspace }: { workspace: Workspace }) {
                 Find research <ArrowRight size={14} />
               </button>
             </div>
-            {relatedEvidence.length ? (
+            {relatedEvidence.length > 5 && (
+              <div className="toolbar">
+                <SearchBar value={evidenceQuery} onSearch={setEvidenceQuery} label="Search linked evidence" placeholder="Title, claim, author or year" />
+              </div>
+            )}
+            {evidenceShown.length ? (
               <div className="data-list">
                 {evidencePage.items.map((e) => (
                   <button
@@ -147,7 +161,7 @@ export function ProductDetailPage({ workspace }: { workspace: Workspace }) {
                 ))}
               </div>
             ) : (
-              <p className="muted">No linked sources.</p>
+              <p className="muted">{evidenceQuery ? `No sources match “${evidenceQuery}”.` : "No linked sources."}</p>
             )}
             <Pagination {...evidencePage} label="Linked evidence pages" />
           </section>
@@ -164,7 +178,12 @@ export function ProductDetailPage({ workspace }: { workspace: Workspace }) {
                 <Plus size={17} />
               </button>
             </div>
-            {relatedPosts.length ? (
+            {relatedPosts.length > 5 && (
+              <div className="toolbar">
+                <SearchBar value={postQuery} onSearch={setPostQuery} label="Search connected posts" placeholder="Title, text or status" />
+              </div>
+            )}
+            {postsShown.length ? (
               <div className="data-list">
                 {postPage.items.map((p) => (
                   <button
@@ -188,7 +207,7 @@ export function ProductDetailPage({ workspace }: { workspace: Workspace }) {
                 ))}
               </div>
             ) : (
-              <p className="muted">No posts.</p>
+              <p className="muted">{postQuery ? `No posts match “${postQuery}”.` : "No posts."}</p>
             )}
             <Pagination {...postPage} label="Connected post pages" />
             <button className="primary full" onClick={() => navigate("studio")}>

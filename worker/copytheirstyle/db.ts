@@ -1,6 +1,6 @@
 // Shared database helpers for the Copy Their Style worker.
 import { HTTPException } from "hono/http-exception";
-import type { RecordItem } from "../../shared/copytheirstyle/model";
+import type { Brand, RecordItem } from "../../shared/copytheirstyle/model";
 
 export type StyleEnv = {
   ASSETS?: Fetcher;
@@ -39,3 +39,51 @@ export async function list<T>(db: D1Database, kind: Kind) {
 export const fail = (message: string): never => {
   throw new HTTPException(400, { message });
 };
+
+// ---- Brands: their own table, returned in the same envelope as records ----
+type BrandRow = {
+  id: string;
+  name: string;
+  logo_image_id: string | null;
+  origin: Brand["origin"];
+  price_tier: Brand["priceTier"];
+  website: string;
+  official_store: string;
+  instagram: string;
+  tiktok: string;
+  description: string;
+  notes: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+};
+const brandItem = (r: BrandRow): RecordItem<Brand> => ({
+  id: r.id,
+  data: {
+    name: r.name,
+    logoImageId: r.logo_image_id,
+    origin: r.origin,
+    priceTier: r.price_tier,
+    website: r.website,
+    officialStore: r.official_store,
+    instagram: r.instagram,
+    tiktok: r.tiktok,
+    description: r.description,
+    notes: r.notes,
+  },
+  version: r.version,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+/** Column values in the order of BRAND_COLUMNS. */
+export const BRAND_COLUMNS = "name,logo_image_id,origin,price_tier,website,official_store,instagram,tiktok,description,notes";
+export const brandValues = (b: Brand) => [b.name, b.logoImageId, b.origin, b.priceTier, b.website, b.officialStore, b.instagram, b.tiktok, b.description, b.notes];
+export async function getBrand(db: D1Database, id: string) {
+  const r = await db.prepare("SELECT * FROM brands WHERE id=?").bind(id).first<BrandRow>();
+  if (!r) throw new HTTPException(404, { message: "Brand not found" });
+  return brandItem(r);
+}
+export async function listBrands(db: D1Database) {
+  const r = await db.prepare("SELECT * FROM brands ORDER BY name COLLATE NOCASE").all<BrandRow>();
+  return r.results.map(brandItem);
+}

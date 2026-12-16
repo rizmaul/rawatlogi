@@ -6,6 +6,7 @@ import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
 import { LookImages } from "../components/LookImages";
 import { AskLLM, Empty, Field, ImagePicker, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
+import { PagedList } from "../components/Pager";
 
 const blankLook: Look = {
   title: "",
@@ -196,9 +197,12 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
           {record && (
             <>
               <h2 className="cts-gap">Posts</h2>
-              {posts.length === 0 && <p className="cts-muted">No posts yet. Ask your LLM to write them, or write one yourself in Posts.</p>}
-              <ul className="cts-plain">
-                {posts.map((p) => (
+              <PagedList
+                items={posts}
+                label="posts"
+                searchText={(p) => [p.data.title, p.data.platform, p.data.status, ...p.data.segments]}
+                empty={<p className="cts-muted">No posts yet. Ask your LLM to write them, or write one yourself in Posts.</p>}
+                render={(p) => (
                   <li key={p.id} className="cts-row-inline">
                     <PlatformBadge platform={p.data.platform} />
                     <Link to={{ page: "post", id: p.id }} go={ws.go}>
@@ -206,8 +210,8 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
                     </Link>
                     <StatusTag status={p.data.status} />
                   </li>
-                ))}
-              </ul>
+                )}
+              />
               <button type="button" className="cts-btn text danger cts-gap" onClick={remove}>
                 <Trash2 size={14} /> Delete look
               </button>

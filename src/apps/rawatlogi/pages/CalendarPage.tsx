@@ -5,7 +5,9 @@ import {
   Plus,
 } from "lucide-react";
 import { jakartaDay } from "../../../../shared/model";
-import { Pagination, usePaged } from "../components/Pager";
+import { useState } from "react";
+import { Pagination, SearchBar, usePaged } from "../components/Pager";
+import { matchesQuery } from "../lib/catalog";
 import type { Workspace } from "../hooks/useWorkspace";
 import { PageHead } from "../components/ui";
 import { time } from "../lib/data";
@@ -22,12 +24,16 @@ export function CalendarPage({ workspace }: { workspace: Workspace }) {
     newPost,
     postCard,
   } = workspace;
-  const unscheduled = state.posts.filter(
+  const [query, setQuery] = useState("");
+  const unscheduledAll = state.posts.filter(
     (p) =>
       !p.data.scheduledAt &&
       (platform === "all" || p.data.platform === platform),
   );
-  const unscheduledPage = usePaged(unscheduled, 10, platform);
+  const unscheduled = unscheduledAll.filter((p) =>
+    matchesQuery(query, [p.data.title, ...p.data.segments, p.data.status, state.products.find((x) => x.id === p.data.productId)?.data.name]),
+  );
+  const unscheduledPage = usePaged(unscheduled, 10, `${platform}|${query}`);
   const monthKey = month.toISOString().slice(0, 7);
   const monthPosts = state.posts
     .filter(
@@ -207,13 +213,18 @@ export function CalendarPage({ workspace }: { workspace: Workspace }) {
       </div>
       <div className="section-title">
         <h2>
-          Unscheduled <span className="count">{unscheduled.length}</span>
+          Unscheduled <span className="count">{query ? `${unscheduled.length} / ${unscheduledAll.length}` : unscheduled.length}</span>
         </h2>
       </div>
+      {unscheduledAll.length > 0 && (
+        <div className="toolbar">
+          <SearchBar value={query} onSearch={setQuery} label="Search unscheduled posts" placeholder="Title, text, product or status" />
+        </div>
+      )}
       {unscheduled.length ? (
         <div className="data-list">{unscheduledPage.items.map(postCard)}</div>
       ) : (
-        <p className="muted">No unscheduled posts.</p>
+        <p className="muted">{query ? `No unscheduled posts match “${query}”.` : "No unscheduled posts."}</p>
       )}
       <Pagination {...unscheduledPage} label="Unscheduled post pages" />
     </>

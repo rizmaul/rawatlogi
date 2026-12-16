@@ -1,15 +1,16 @@
 // API client, routes and formatters for Copy Their Style. Talks only to /api/copytheirstyle.
-import type { Look, Post, Product, RecordItem } from "../../../shared/copytheirstyle/model";
+import type { Brand, Look, Post, Product, RecordItem } from "../../../shared/copytheirstyle/model";
 
 export const API_BASE = "/api/copytheirstyle";
 export const BASE_PATH = "/copytheirstyle";
 
 export type State = {
+  brands: RecordItem<Brand>[];
   products: RecordItem<Product>[];
   looks: RecordItem<Look>[];
   posts: RecordItem<Post>[];
 };
-export const emptyState: State = { products: [], looks: [], posts: [] };
+export const emptyState: State = { brands: [], products: [], looks: [], posts: [] };
 
 export async function api<T = any>(path: string, body?: unknown, method?: string): Promise<T> {
   const r = await fetch(API_BASE + path, {
@@ -34,6 +35,8 @@ export type Route =
   | { page: "overview" }
   | { page: "products" }
   | { page: "product"; id: string }
+  | { page: "brands" }
+  | { page: "brand"; id: string }
   | { page: "looks" }
   | { page: "look"; id: string }
   | { page: "studio" }
@@ -56,6 +59,8 @@ export function href(route: Route): string {
       return `${BASE_PATH}/products/${enc(route.id)}`;
     case "look":
       return `${BASE_PATH}/looks/${enc(route.id)}`;
+    case "brand":
+      return `${BASE_PATH}/brands/${enc(route.id)}`;
     case "post":
       return `${BASE_PATH}/posts/${enc(route.id)}` + q({ look: route.lookId, product: route.productId, date: route.date });
     default:
@@ -74,10 +79,11 @@ export function parseRoute(pathname: string, search = ""): Route {
     return { page: "notFound" };
   }
   if (path === "/") return { page: "overview" };
-  if (parts.length === 1 && ["products", "looks", "studio", "calendar", "settings"].includes(parts[0]))
+  if (parts.length === 1 && ["products", "brands", "looks", "studio", "calendar", "settings"].includes(parts[0]))
     return { page: parts[0] } as Route;
   if (parts.length === 2 && parts[0] === "products") return { page: "product", id };
   if (parts.length === 2 && parts[0] === "looks") return { page: "look", id };
+  if (parts.length === 2 && parts[0] === "brands") return { page: "brand", id };
   if (parts.length === 2 && parts[0] === "posts")
     return { page: "post", id, lookId: query.get("look") || "", productId: query.get("product") || "", date: query.get("date") || "" };
   return { page: "notFound" };

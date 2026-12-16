@@ -15,9 +15,10 @@ import {
   type Product,
 } from "../../shared/copytheirstyle/model";
 import { isLoopback } from "./security";
-import { fail, get, list, now, type Kind, type StyleEnv } from "./db";
+import { fail, get, getBrand, list, listBrands, now, type Kind, type StyleEnv } from "./db";
 export type { StyleEnv } from "./db";
 import { registerDraftRoutes } from "./drafts";
+import { registerBrandRoutes } from "./brands";
 import { registerMcp } from "./mcp";
 import { generateImages } from "./gemini";
 import { lookImagePrompt } from "../../shared/copytheirstyle/lookImagePrompt";
@@ -102,6 +103,8 @@ app.get("/api/images/:id", async (c) => {
   return c.body(object.body);
 });
 async function imageReferenced(db: D1Database, id: string) {
+  const logo = await db.prepare("SELECT id FROM brands WHERE logo_image_id=?").bind(id).first();
+  if (logo) return true;
   const row = await db
     .prepare(
       "SELECT id FROM records WHERE (kind IN ('product','look') AND json_extract(data,'$.imageId')=?1) OR (kind='look' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.generatedImages')) WHERE json_extract(value,'$.imageId')=?1)) OR (kind='post' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.segmentImages')) WHERE value=?1)) LIMIT 1",
@@ -201,23 +204,30 @@ app.post("/api/looks/:id/images", async (c) => {
 
 // ---- State and export ----
 app.get("/api/state", async (c) => {
-  const [products, looks, posts] = await Promise.all([
+  const [brands, products, looks, posts] = await Promise.all([
+    listBrands(c.env.DB),
     list<Product>(c.env.DB, "product"),
     list<Look>(c.env.DB, "look"),
     list<Post>(c.env.DB, "post"),
   ]);
-  return c.json({ products, looks, posts });
+  return c.json({ brands, products, looks, posts });
 });
 app.get("/api/export", async (c) => {
-  const records = await c.env.DB.prepare("SELECT * FROM records ORDER BY created_at").all();
+  const [brands, records] = await Promise.all([
+    c.env.DB.prepare("SELECT * FROM brands ORDER BY created_at").all(),
+    c.env.DB.prepare("SELECT * FROM records ORDER BY created_at").all(),
+  ]);
   c.header("Content-Disposition", 'attachment; filename="copytheirstyle-backup.json"');
-  return c.json({ app: "copytheirstyle", schemaVersion: 2, exportedAt: now(), records: records.results });
+  return c.json({ app: "copytheirstyle", schemaVersion: 3, exportedAt: now(), brands: brands.results, records: records.results });
 });
 
 // ---- Records ----
 const schemas = { product: productSchema, look: lookSchema, post: postSchema };
 async function validateLinks(env: StyleEnv, kind: Kind, data: any) {
-  if (kind === "product") return requireImage(env, data.imageId, "product photo");
+  if (kind === "product") {
+    if (data.brandId) await getBrand(env.DB, data.brandId);
+    return requireImage(env, data.imageId, "product photo");
+  }
   if (kind === "look") {
     await requireImage(env, data.imageId, "reference image");
     for (const piece of data.pieces as Look["pieces"]) if (piece.productId) await get(env.DB, piece.productId, "product");
@@ -321,6 +331,7 @@ app.delete("/api/records/:kind/:id", async (c) => {
 });
 
 registerDraftRoutes(app);
+registerBrandRoutes(app, { requireImage, cleanupImages, reopenPosts });
 app.all("/api/*", (c) => c.json({ error: "Endpoint not found" }, 404));
 registerMcp(app);
 app.all("*", (c) => c.json({ error: "Not found" }, 404));

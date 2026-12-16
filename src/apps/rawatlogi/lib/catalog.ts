@@ -26,3 +26,10 @@ export function paginate<T>(items: T[], page: number, pageSize: number) {
     items: items.slice((current - 1) * pageSize, current * pageSize),
   };
 }
+/** True when every word of the query appears somewhere in the given texts (case-insensitive). */
+export function matchesQuery(query: string, parts: (string | null | undefined)[]) {
+  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const haystack = parts.filter(Boolean).join(" ").toLowerCase();
+  return words.every((w) => haystack.includes(w));
+}

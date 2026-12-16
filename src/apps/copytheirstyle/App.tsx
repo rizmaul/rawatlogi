@@ -1,7 +1,9 @@
-import { AlertCircle, CalendarDays, Check, LayoutGrid, Package, PenLine, RefreshCw, Settings2, Sparkles, X } from "lucide-react";
+import { AlertCircle, CalendarDays, Check, LayoutGrid, Package, PenLine, RefreshCw, Settings2, Sparkles, Store, X } from "lucide-react";
 import { AppSwitcher } from "../../shell/AppSwitcher";
 import { Link } from "./components/ui";
 import { ProductModal } from "./components/ProductModal";
+import { BrandModal } from "./components/BrandModal";
+import { BrandsPage, BrandPage } from "./pages/BrandsPage";
 import { useWorkspace, type Workspace } from "./useWorkspace";
 import type { Route } from "./lib";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -17,12 +19,14 @@ const NAV = [
   ["overview", "Studio", LayoutGrid],
   ["looks", "Looks", Sparkles],
   ["products", "Products", Package],
+  ["brands", "Brands", Store],
   ["studio", "Writing", PenLine],
   ["calendar", "Calendar", CalendarDays],
   ["settings", "Settings", Settings2],
 ] as const;
 const SECTION: Partial<Record<Route["page"], (typeof NAV)[number][0]>> = {
   product: "products",
+  brand: "brands",
   look: "looks",
   post: "studio",
 };
@@ -36,6 +40,10 @@ function Page({ ws }: { ws: Workspace }) {
       return <ProductsPage ws={ws} />;
     case "product":
       return <ProductPage ws={ws} id={r.id} />;
+    case "brands":
+      return <BrandsPage ws={ws} />;
+    case "brand":
+      return <BrandPage ws={ws} id={r.id} />;
     case "looks":
       return <LooksPage ws={ws} />;
     case "look":
@@ -111,7 +119,10 @@ export function App() {
         )}
         {ws.loading ? <p className="cts-muted">Loading…</p> : <Page ws={ws} />}
       </main>
-      {ws.productModal && <ProductModal ws={ws} record={ws.productModal.record} close={() => ws.setProductModal(null)} />}
+      {ws.productModal && (
+        <ProductModal ws={ws} record={ws.productModal.record} brandId={ws.productModal.brandId} close={() => ws.setProductModal(null)} />
+      )}
+      {ws.brandModal && <BrandModal ws={ws} record={ws.brandModal.record} close={() => ws.setBrandModal(null)} />}
     </div>
   );
 }

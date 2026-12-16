@@ -50,7 +50,7 @@ Deliberately not exposed: setting or removing the gateway API key, and the runne
 
 ## Copy Their Style MCP
 
-Copy Their Style has its own MCP server at `/mcp/copytheirstyle`, using the same `MCP_TOKEN` as Rawatlogi, so one token connects your LLM to both. Tools cover products, looks (with pieces), posts, images, the styling, writing and image briefs (`get_styling_brief`, `get_writing_brief`, `get_image_brief`), `save_drafts` (one validated draft per platform through `POST /api/drafts`), the calendar and export. Like Rawatlogi there are no sessions, jobs, stored prompts or AI settings: the connected LLM does the thinking, applies styling with `update_look` and saves drafts with `save_drafts`. See [multi-app](multi-app.md).
+Copy Their Style has its own MCP server at `/mcp/copytheirstyle`, using the same `MCP_TOKEN` as Rawatlogi, so one token connects your LLM to both. Tools cover brands (`list_brands`, `get_brand`, `create_brand`, `update_brand`, `delete_brand`; products link one by `brandId`), products, looks (with pieces), posts, images, the styling, writing and image briefs (`get_styling_brief`, `get_writing_brief`, `get_image_brief`), `save_drafts` (one validated draft per platform through `POST /api/drafts`), the calendar and export. Like Rawatlogi there are no sessions, jobs, stored prompts or AI settings: the connected LLM does the thinking, applies styling with `update_look` and saves drafts with `save_drafts`. See [multi-app](multi-app.md).
 
 ## Safety notes
 

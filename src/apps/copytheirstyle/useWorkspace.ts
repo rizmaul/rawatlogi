@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import type { Product, RecordItem } from "../../../shared/copytheirstyle/model";
+import type { Brand, Product, RecordItem } from "../../../shared/copytheirstyle/model";
 import { api, emptyState, href, parseRoute, type Route, type State } from "./lib";
 
 const TITLES: Record<Route["page"], string> = {
   overview: "Studio",
   products: "Products",
   product: "Product",
+  brands: "Brands",
+  brand: "Brand",
   looks: "Looks",
   look: "Look",
   studio: "Posts",
@@ -24,7 +26,8 @@ export function useWorkspace() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [productModal, setProductModal] = useState<{ record?: RecordItem<Product> } | null>(null);
+  const [productModal, setProductModal] = useState<{ record?: RecordItem<Product>; brandId?: string } | null>(null);
+  const [brandModal, setBrandModal] = useState<{ record?: RecordItem<Brand> } | null>(null);
 
   async function refresh() {
     try {
@@ -89,7 +92,26 @@ export function useWorkspace() {
     setNotice(`${kind[0].toUpperCase() + kind.slice(1)} deleted`);
     return true;
   }
+  /** Brands have their own table and API (/brands), not the generic /records routes. */
+  async function saveBrand(data: Brand, record?: RecordItem<Brand>) {
+    const result = await mutate<RecordItem<Brand>>(
+      `/brands${record ? "/" + encodeURIComponent(record.id) : ""}`,
+      record ? { version: record.version, data } : data,
+      record ? "PUT" : "POST",
+    );
+    setNotice("Brand saved");
+    return result;
+  }
+  async function removeBrand(id: string) {
+    if (!confirm("Delete this brand? This cannot be undone.")) return false;
+    await mutate(`/brands/${encodeURIComponent(id)}`, undefined, "DELETE");
+    setNotice("Brand deleted");
+    return true;
+  }
   const product = (id: string) => state.products.find((p) => p.id === id);
+  const brand = (id: string) => (id ? state.brands.find((b) => b.id === id) : undefined);
+  /** The brand name of a product, or "" when none is linked. */
+  const brandName = (p: RecordItem<Product> | Product) => brand(("data" in p ? p.data : p).brandId)?.data.name ?? "";
   const look = (id: string) => state.looks.find((l) => l.id === id);
 
   return {
@@ -109,8 +131,14 @@ export function useWorkspace() {
     remove,
     product,
     look,
+    brand,
+    brandName,
+    saveBrand,
+    removeBrand,
     productModal,
     setProductModal,
+    brandModal,
+    setBrandModal,
   };
 }
 export type Workspace = ReturnType<typeof useWorkspace>;

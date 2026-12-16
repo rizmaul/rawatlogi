@@ -3,6 +3,7 @@ import { useState } from "react";
 import { platformLabels, platforms, type Post, type RecordItem } from "../../../../shared/copytheirstyle/model";
 import { dateTime } from "../lib";
 import type { Workspace } from "../useWorkspace";
+import { matchesQuery, Pagination, SearchInput, usePaged } from "../components/Pager";
 import { Empty, Link, PlatformBadge, StatusTag } from "../components/ui";
 
 export function PostRow({ ws, post: p }: { ws: Workspace; post: RecordItem<Post> }) {
@@ -24,7 +25,14 @@ export function PostRow({ ws, post: p }: { ws: Workspace; post: RecordItem<Post>
 export function StudioPage({ ws }: { ws: Workspace }) {
   const [platform, setPlatform] = useState("");
   const [status, setStatus] = useState("");
-  const posts = ws.state.posts.filter((p) => (!platform || p.data.platform === platform) && (!status || p.data.status === status));
+  const [query, setQuery] = useState("");
+  const posts = ws.state.posts.filter(
+    (p) =>
+      (!platform || p.data.platform === platform) &&
+      (!status || p.data.status === status) &&
+      matchesQuery(query, [p.data.title, ...p.data.segments, ws.look(p.data.lookId)?.data.title, ...p.data.productIds.map((id) => ws.product(id)?.data.name)]),
+  );
+  const paged = usePaged(posts, 15, `${platform}|${status}|${query}`);
   return (
     <>
       <div className="cts-page-head">
@@ -40,7 +48,7 @@ export function StudioPage({ ws }: { ws: Workspace }) {
         </div>
       </div>
       <div className="cts-toolbar">
-        <h2>All posts</h2>
+        <SearchInput value={query} onChange={setQuery} label="Search posts" placeholder="Title, text, look or product" />
         <span className="cts-spacer" />
         <select aria-label="Platform" value={platform} onChange={(e) => setPlatform(e.target.value)}>
           <option value="">All platforms</option>
@@ -58,14 +66,19 @@ export function StudioPage({ ws }: { ws: Workspace }) {
         </select>
       </div>
       {posts.length ? (
-        <div className="cts-list">
-          {posts.map((p) => (
-            <PostRow key={p.id} ws={ws} post={p} />
-          ))}
-        </div>
+        <>
+          <div className="cts-list">
+            {paged.items.map((p) => (
+              <PostRow key={p.id} ws={ws} post={p} />
+            ))}
+          </div>
+          <Pagination paged={paged} label="Post pages" />
+        </>
       ) : (
         <section className="cts-card">
-          <Empty title="No posts here">Ask your LLM to write drafts about a look or a product, or write a post yourself.</Empty>
+          <Empty title={ws.state.posts.length ? "No matching posts" : "No posts here"}>
+            {ws.state.posts.length ? "Try another search, platform or status." : "Ask your LLM to write drafts about a look or a product, or write a post yourself."}
+          </Empty>
         </section>
       )}
     </>

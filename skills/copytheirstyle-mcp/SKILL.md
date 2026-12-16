@@ -16,6 +16,7 @@ If the `copytheirstyle` tools are not available, the server is not connected. Po
 | Record | What it is | Key rules |
 | --- | --- | --- |
 | **Product** | One marketplace item with an affiliate link | `name`, `category`, `affiliateUrl` required. `confirmed: true` only when the user says the listing, variant and link are right. |
+| **Brand** | A brand in its own table; every product links one by `brandId` | `name` required and unique (case-insensitive). A brand with products cannot be deleted. |
 | **Look** | An outfit to copy (a person, event or photo) split into **pieces** | Each piece may link a product as `exact` or `similar`. `exact` needs a note naming how it was confirmed. `approved` needs a description and at least one linked piece. |
 | **Post** | One draft for one platform | Posts with products need an *afiliasi* disclosure before approval. Only the linked products' exact affiliate URLs may appear. Published posts are read-only. |
 
@@ -36,7 +37,7 @@ Full tool list: [references/tools.md](references/tools.md).
 ## Workflows
 
 ### 1. Add products
-1. Search first with `list_products` (`query`) to avoid duplicates.
+1. Search first with `list_products` (`query`) to avoid duplicates. Find the brand with `list_brands`; only if none matches, `create_brand` (facts you can source only), then pass its `brandId`.
 2. `create_product` with only facts the user gave or the listing shows. Leave `material`, `sizes`, `colors` empty if unknown; never infer them from the product name. Put seller marketing text in `sellerClaims`, not in facts.
 3. Optional photo: `upload_image` with `productId` and an `https` `imageUrl` (JPEG/PNG/WebP, max 5 MB).
 4. Set `confirmed: true` only on the user's explicit say-so.

@@ -138,7 +138,7 @@ test("no AI generation: state has no jobs or sessions, and the old AI routes and
   const { mf, mcp, send, look } = await seed();
   try {
     const state = await json(send(base + "/state", undefined, "GET"));
-    assert.deepEqual(Object.keys(state).sort(), ["looks", "posts", "products"]);
+    assert.deepEqual(Object.keys(state).sort(), ["brands", "looks", "posts", "products"]);
     for (const [path, method] of [
       ["/sessions", "POST"],
       ["/sessions/external", "POST"],
@@ -286,4 +286,80 @@ test("look image prompt offers the whole shot library in a shuffled order", asyn
     return SHOT_LIBRARY.map((s) => prompt.indexOf(`. ${s.name}: `)).map((i) => (assert.ok(i > 0), i));
   };
   assert.notDeepEqual(order(1), order(2));
+});
+
+test("brands: own table, unique names, product links checked and delete protected", async () => {
+  const { mf, send, a, tool } = await seed();
+  try {
+    const created = await send(base + "/brands", { name: "Erigo", origin: "local", priceTier: "mid", instagram: "@erigo.store" });
+    assert.equal(created.status, 201);
+    const erigo = await json(created);
+    assert.equal(erigo.data.instagram, "erigo.store", "the @ is stripped from handles");
+    const dup = await send(base + "/brands", { name: "  ERIGO " });
+    assert.equal(dup.status, 409, "names are unique regardless of case");
+    assert.equal((await send(base + "/brands", { name: "Bad", instagram: "https://instagram.com/x" })).status, 400);
+
+    // A product can only link a brand that exists.
+    const missing = await send(base + "/records/product", { name: "Kaos", category: "Tops", affiliateUrl: A, brandId: "no-such-brand" });
+    assert.equal(missing.status, 404);
+    const state = await json(send(base + "/state", undefined, "GET"));
+    assert.equal(state.brands.length, 1);
+    const product = state.products.find((p: any) => p.id === a);
+    const linked = await send(base + "/records/product/" + a, { version: product.version, data: { ...product.data, brandId: erigo.id } }, "PUT");
+    assert.equal(linked.status, 200);
+
+    // A brand with products cannot be deleted; it can once the product moves away.
+    const refused = await send(base + "/brands/" + erigo.id, undefined, "DELETE");
+    assert.equal(refused.status, 400);
+    assert.match((await json(refused)).error, /1 product/);
+    const renamed = await send(base + "/brands/" + erigo.id, { version: 1, data: { ...erigo.data, name: "Erigo Store" } }, "PUT");
+    assert.equal(renamed.status, 200);
+    assert.equal((await send(base + "/brands/" + erigo.id, { version: 1, data: erigo.data }, "PUT")).status, 409, "stale version");
+
+    // MCP: brands are listed with their products, and products carry the brand name.
+    const listed = await tool("list_brands", {});
+    assert.equal(listed.data.items[0].name, "Erigo Store");
+    assert.equal(listed.data.items[0].products, 1);
+    const got = await tool("get_product", { productId: a });
+    assert.equal(got.data.brand.name, "Erigo Store");
+    const brief = await tool("get_writing_brief", { productId: a });
+    assert.equal(brief.data.products[0].brand.name, "Erigo Store");
+
+    const latest = await json(send(base + "/state", undefined, "GET"));
+    const p2 = latest.products.find((p: any) => p.id === a);
+    await send(base + "/records/product/" + a, { version: p2.version, data: { ...p2.data, brandId: "" } }, "PUT");
+    assert.equal((await send(base + "/brands/" + erigo.id, undefined, "DELETE")).status, 200);
+    const exported = await json(send(base + "/export", undefined, "GET"));
+    assert.ok(Array.isArray(exported.brands));
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("migration 0004 turns product brand text into linked brand rows", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { mf, styleDb, send } = await setup();
+  try {
+    const legacy = (id: string, brand: string) =>
+      styleDb
+        .prepare("INSERT INTO records(id,kind,data,created_at,updated_at) VALUES(?,'product',?,?,?)")
+        .bind(id, JSON.stringify({ name: "Item " + id, brand, category: "Tops", affiliateUrl: A }), "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z")
+        .run();
+    await legacy("p1", "Erigo");
+    await legacy("p2", " erigo ");
+    await legacy("p3", "Uniqlo");
+    await legacy("p4", "");
+    const sql = await readFile(new URL("../migrations/copytheirstyle/0004_brands.sql", import.meta.url), "utf8");
+    for (const statement of sql.replace(/^--.*$/gm, "").split(";").map((s) => s.trim()).filter(Boolean)) await styleDb.prepare(statement).run();
+    const state = await json(send(base + "/state", undefined, "GET"));
+    assert.deepEqual(state.brands.map((b: any) => b.data.name).sort(), ["Erigo", "Uniqlo"]);
+    const brandOf = (id: string) => state.brands.find((b: any) => b.id === state.products.find((p: any) => p.id === id).data.brandId)?.data.name;
+    assert.equal(brandOf("p1"), "Erigo");
+    assert.equal(brandOf("p2"), "Erigo", "names differing only in case and spaces share one brand");
+    assert.equal(brandOf("p3"), "Uniqlo");
+    assert.equal(state.products.find((p: any) => p.id === "p4").data.brandId, "");
+    assert.ok(state.products.every((p: any) => !("brand" in p.data)));
+  } finally {
+    await mf.dispose();
+  }
 });

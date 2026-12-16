@@ -36,9 +36,35 @@ export const singleSegment = (p: Platform) => p === "facebook" || p === "pintere
 /** Platforms where links in the text are not clickable: the link goes elsewhere (pin link, TikTok Shop showcase). */
 export const linksInText = (p: Platform) => p === "x" || p === "threads" || p === "facebook";
 
+// Brands live in their own table (brands); a product links one by brandId.
+export const brandOrigins = { local: "Local (Indonesia)", international: "International" } as const;
+export type BrandOrigin = keyof typeof brandOrigins;
+export const priceTiers = { budget: "Budget", mid: "Mid-range", premium: "Premium", luxury: "Luxury" } as const;
+export type PriceTier = keyof typeof priceTiers;
+/** Social handle without the @ or a URL: letters, digits, dot and underscore. */
+const handle = text
+  .max(60)
+  .transform((v) => v.replace(/^@+/, ""))
+  .refine((v) => /^[A-Za-z0-9._]*$/.test(v), "Use the handle only, e.g. erigo.store (no URL)")
+  .default("");
+export const brandSchema = z.object({
+  name: text.min(1).max(120),
+  logoImageId: z.string().uuid().nullable().default(null),
+  origin: z.enum(Object.keys(brandOrigins) as [BrandOrigin, ...BrandOrigin[]]).nullable().default(null),
+  priceTier: z.enum(Object.keys(priceTiers) as [PriceTier, ...PriceTier[]]).nullable().default(null),
+  website: optionalUrl,
+  officialStore: optionalUrl,
+  instagram: handle,
+  tiktok: handle,
+  description: text.max(2000).default(""),
+  notes: text.max(6000).default(""),
+});
+export type Brand = z.infer<typeof brandSchema>;
+
 export const productSchema = z.object({
   name: text.min(1).max(180),
-  brand: text.max(120).default(""),
+  /** ID of a row in the brands table; empty = no brand recorded. */
+  brandId: text.max(100).default(""),
   variant: text.max(180).default(""),
   category: z.enum(categories),
   marketplace: z.enum(marketplaceKeys).default("shopee"),

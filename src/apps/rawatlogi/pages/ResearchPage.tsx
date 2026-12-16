@@ -1,15 +1,21 @@
 import { ExternalLink, Plus } from "lucide-react";
 import { PageHead, Tag } from "../components/ui";
-import { Pagination, usePaged } from "../components/Pager";
+import { useState } from "react";
+import { Pagination, SearchBar, usePaged } from "../components/Pager";
+import { matchesQuery } from "../lib/catalog";
 import type { Workspace } from "../hooks/useWorkspace";
 
 export function ResearchPage({ workspace }: { workspace: Workspace }) {
   const { selected, state, setModal, results, searching, searched, getProduct } =
     workspace;
-  const evidence = state.evidence.filter(
+  const [query, setQuery] = useState("");
+  const forProduct = state.evidence.filter(
     (e) => !selected || e.data.productId === selected,
   );
-  const evidencePage = usePaged(evidence, 10, selected);
+  const evidence = forProduct.filter((e) =>
+    matchesQuery(query, [e.data.title, e.data.claim, e.data.limitations, e.data.authors, e.data.year, e.data.sourceId, e.data.studyType, e.data.verdict, getProduct(e.data.productId)?.data.name]),
+  );
+  const evidencePage = usePaged(evidence, 10, `${selected}|${query}`);
   const resultPage = usePaged(results, 10, results);
   return (
     <>
@@ -74,8 +80,11 @@ export function ResearchPage({ workspace }: { workspace: Workspace }) {
       )}
       <div className="section-title">
         <h2>
-          Saved evidence <span className="count">{evidence.length}</span>
+          Saved evidence <span className="count">{query ? `${evidence.length} / ${forProduct.length}` : evidence.length}</span>
         </h2>
+      </div>
+      <div className="toolbar">
+        <SearchBar value={query} onSearch={setQuery} label="Search evidence" placeholder="Title, claim, author, year or product" />
       </div>
       {evidence.length ? (
         <div className="data-list">
@@ -103,7 +112,7 @@ export function ResearchPage({ workspace }: { workspace: Workspace }) {
           ))}
         </div>
       ) : (
-        <p className="muted">No saved evidence.</p>
+        <p className="muted">{query ? `No evidence matches “${query}”.` : "No saved evidence."}</p>
       )}
       <Pagination {...evidencePage} label="Evidence pages" />
     </>

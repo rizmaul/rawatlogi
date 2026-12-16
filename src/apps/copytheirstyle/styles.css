@@ -1115,3 +1115,105 @@ body {
   background: var(--cts-blush);
   margin-bottom: 6px;
 }
+
+/* ---- Brands: data tables, brand filter, inline new-brand input ---- */
+.cts-table-card {
+  padding: 4px 6px;
+}
+.cts-brand-table tbody tr {
+  cursor: pointer;
+}
+.cts-brand-table tbody tr:hover {
+  background: #faf6f0;
+}
+.cts-brand-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.cts-brand-table th[scope="row"] {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.cts-brand-table th[scope="row"] a {
+  color: inherit;
+  text-decoration: none;
+}
+.cts-brand-table th[scope="row"] a:hover,
+.cts-brand-table th[scope="row"] a:focus-visible {
+  text-decoration: underline;
+}
+.cts-brand-table td,
+.cts-brand-table th {
+  vertical-align: middle;
+}
+.cts-brand-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cts-brand-table .cts-row-sub {
+  display: block;
+  font-weight: 400;
+}
+.cts-inline-input {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.cts-inline-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- Search and pagination (components/Pager.tsx) ---- */
+.cts-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+.cts-table-card .cts-pager {
+  padding: 4px 8px 8px;
+}
+.cts-pager-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cts-page {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--cts-line);
+  border-radius: 999px;
+  background: var(--cts-card);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cts-page.on {
+  background: var(--cts-ink, #2b2420);
+  border-color: transparent;
+  color: #fff;
+}
+.cts-pager .cts-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.cts-search-clear {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--cts-soft);
+}
+.cts-paged-list .cts-search {
+  min-width: 0;
+  width: 100%;
+  margin-bottom: 8px;
+}

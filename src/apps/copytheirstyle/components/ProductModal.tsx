@@ -3,10 +3,13 @@ import { useState, type FormEvent } from "react";
 import { categories, marketplaces, productSchema, type Product, type RecordItem } from "../../../../shared/copytheirstyle/model";
 import type { Workspace } from "../useWorkspace";
 import { Field, ImagePicker } from "./ui";
+import { blankBrand } from "./BrandModal";
+
+const NEW_BRAND = "__new";
 
 export const blankProduct: Product = {
   name: "",
-  brand: "",
+  brandId: "",
   variant: "",
   category: "Tops",
   marketplace: "shopee",
@@ -24,8 +27,10 @@ export const blankProduct: Product = {
 };
 const num = (v: string) => (v === "" ? null : Number(v));
 
-export function ProductModal({ ws, record, close }: { ws: Workspace; record?: RecordItem<Product>; close: () => void }) {
-  const [data, setData] = useState<Product>(record?.data ?? blankProduct);
+export function ProductModal({ ws, record, brandId, close }: { ws: Workspace; record?: RecordItem<Product>; brandId?: string; close: () => void }) {
+  const [data, setData] = useState<Product>(record?.data ?? { ...blankProduct, brandId: brandId ?? "" });
+  // Typing a new brand name creates the brand row when the product is saved.
+  const [newBrand, setNewBrand] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
   const set = <K extends keyof Product>(key: K, value: Product[K]) => setData((d) => ({ ...d, [key]: value }));
@@ -34,6 +39,14 @@ export function ProductModal({ ws, record, close }: { ws: Workspace; record?: Re
     const parsed = productSchema.safeParse(data);
     if (!parsed.success) return setError(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(" · "));
     try {
+      if (newBrand !== null) {
+        const name = newBrand.trim();
+        if (!name) return setError("Type the new brand's name, or pick an existing brand.");
+        const existing = ws.state.brands.find((b) => b.data.name.toLowerCase() === name.toLowerCase());
+        parsed.data.brandId = existing ? existing.id : (await ws.saveBrand({ ...blankBrand, name })).id;
+        set("brandId", parsed.data.brandId);
+        setNewBrand(null);
+      }
       const saved = await ws.save("product", parsed.data, record);
       close();
       if (!record) ws.go({ page: "product", id: saved.id });
@@ -95,8 +108,28 @@ export function ProductModal({ ws, record, close }: { ws: Workspace; record?: Re
               <Field label="Product name">
                 <input required value={data.name} onChange={(e) => set("name", e.target.value)} placeholder="As listed, e.g. Kemeja Linen Oversized" />
               </Field>
-              <Field label="Brand / shop">
-                <input value={data.brand} onChange={(e) => set("brand", e.target.value)} />
+              <Field label="Brand" hint={newBrand !== null ? "Created when you save the product." : undefined}>
+                {newBrand === null ? (
+                  <select
+                    value={data.brandId}
+                    onChange={(e) => (e.target.value === NEW_BRAND ? setNewBrand("") : set("brandId", e.target.value))}
+                  >
+                    <option value="">No brand</option>
+                    {ws.state.brands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.data.name}
+                      </option>
+                    ))}
+                    <option value={NEW_BRAND}>+ New brand…</option>
+                  </select>
+                ) : (
+                  <span className="cts-inline-input">
+                    <input autoFocus aria-label="New brand name" value={newBrand} onChange={(e) => setNewBrand(e.target.value)} placeholder="New brand name" />
+                    <button type="button" className="cts-btn text" onClick={() => setNewBrand(null)}>
+                      Pick existing
+                    </button>
+                  </span>
+                )}
               </Field>
               <Field label="Variant you promote">
                 <input value={data.variant} onChange={(e) => set("variant", e.target.value)} placeholder="e.g. Cream, size M" />
