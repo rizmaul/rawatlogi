@@ -35,6 +35,8 @@ Like Rawatlogi, Copy Their Style does no writing or styling AI of its own. That 
    - `GEMINI_IMAGE_MODEL` (optional var): overrides the model ID.
    - `GEMINI_DAILY_LIMIT` (optional var, default 20): the number of generation requests allowed per Jakarta day. The production API has no login, so this cap limits how much quota a stranger can spend.
 
+6. **Product cards** (in the browser, automatic): every product with a photo gets a 9:16 card showing the photo, brand, name, short description and price, to post alongside the looks that use it. The dashboard draws it on a canvas ([src/apps/copytheirstyle/productCard.ts](../src/apps/copytheirstyle/productCard.ts)) and saves it as `card` on the product. Whenever the dashboard is open it draws cards that are missing or out of date, including for products added by your LLM over MCP. The product page shows the card with **Download** and **Regenerate**. Change the layout and bump `LAYOUT_VERSION` to redraw every card.
+
 The look and product pages have "Ask LLM to…" buttons that copy a ready-made request naming these tools, to paste into your LLM.
 
 ## How isolation works
