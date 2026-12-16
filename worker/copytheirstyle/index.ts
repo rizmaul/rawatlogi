@@ -107,7 +107,7 @@ async function imageReferenced(db: D1Database, id: string) {
   if (logo) return true;
   const row = await db
     .prepare(
-      "SELECT id FROM records WHERE (kind IN ('product','look') AND json_extract(data,'$.imageId')=?1) OR (kind='look' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.generatedImages')) WHERE json_extract(value,'$.imageId')=?1)) OR (kind='post' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.segmentImages')) WHERE value=?1)) LIMIT 1",
+      "SELECT id FROM records WHERE (kind IN ('product','look') AND json_extract(data,'$.imageId')=?1) OR (kind='product' AND json_extract(data,'$.card.imageId')=?1) OR (kind='look' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.generatedImages')) WHERE json_extract(value,'$.imageId')=?1)) OR (kind='post' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.segmentImages')) WHERE value=?1)) LIMIT 1",
     )
     .bind(id)
     .first();
@@ -226,7 +226,8 @@ const schemas = { product: productSchema, look: lookSchema, post: postSchema };
 async function validateLinks(env: StyleEnv, kind: Kind, data: any) {
   if (kind === "product") {
     if (data.brandId) await getBrand(env.DB, data.brandId);
-    return requireImage(env, data.imageId, "product photo");
+    await requireImage(env, data.imageId, "product photo");
+    return requireImage(env, data.card?.imageId, "product card");
   }
   if (kind === "look") {
     await requireImage(env, data.imageId, "reference image");
@@ -300,9 +301,13 @@ app.put("/api/records/:kind/:id", async (c) => {
   else if (kind === "look") {
     const kept = new Set(lookImageIds(data));
     await cleanupImages(c.env, lookImageIds(previous.data).filter((id) => !kept.has(id)));
+  } else if (kind === "product") {
+    const kept = new Set([data.imageId, data.card?.imageId]);
+    await cleanupImages(c.env, [previous.data.imageId, previous.data.card?.imageId].filter((id) => !kept.has(id)));
   } else await cleanupImages(c.env, previous.data.imageId !== data.imageId ? [previous.data.imageId] : []);
   // A photo-only change does not alter what an approved post says.
-  if (kind === "product" && changedBesides(data, previous.data, ["imageId"]))
+  // The card and short description appear only on the card image, never in post text.
+  if (kind === "product" && changedBesides(data, previous.data, ["imageId", "card", "shortDescription"]))
     await reopenPosts(c.env, (p) => p.productIds.includes(previous.id), "Linked product details changed. Review this draft again.");
   if (kind === "look" && changedBesides(data, previous.data, ["imageId", "generatedImages"]))
     await reopenPosts(c.env, (p) => p.lookId === previous.id, "The linked look changed. Review this draft again.");
@@ -325,7 +330,7 @@ app.delete("/api/records/:kind/:id", async (c) => {
   await c.env.DB.prepare("DELETE FROM records WHERE id=? AND kind=?").bind(id, kind).run();
   await cleanupImages(
     c.env,
-    kind === "post" ? record.data.segmentImages ?? [] : kind === "look" ? lookImageIds(record.data) : [record.data.imageId],
+    kind === "post" ? record.data.segmentImages ?? [] : kind === "look" ? lookImageIds(record.data) : [record.data.imageId, record.data.card?.imageId],
   );
   return c.json({ ok: true });
 });

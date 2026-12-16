@@ -4,6 +4,7 @@ import { categories, marketplaces, type Product, type RecordItem } from "../../.
 import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
 import { AskLLM, Empty, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
+import { ProductCardPanel } from "../components/ProductCards";
 import { matchesQuery, PagedList, Pagination, SearchInput, usePaged } from "../components/Pager";
 
 export function ProductRow({ ws, record: p }: { ws: Workspace; record: RecordItem<Product> }) {
@@ -226,6 +227,7 @@ export function ProductPage({ ws, id }: { ws: Workspace; id: string }) {
           />
         </section>
       </div>
+      <ProductCardPanel ws={ws} record={p} />
     </>
   );
 }

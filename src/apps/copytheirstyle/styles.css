@@ -1217,3 +1217,17 @@ body {
   width: 100%;
   margin-bottom: 8px;
 }
+
+/* Product card preview */
+.cts-card-preview {
+  display: block;
+  width: min(270px, 100%);
+  margin-top: 12px;
+}
+.cts-card-preview img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  border-radius: 10px;
+  border: 1px solid var(--cts-line);
+}

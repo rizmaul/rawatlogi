@@ -1,6 +1,6 @@
 import { Check, Trash2, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { categories, marketplaces, productSchema, type Product, type RecordItem } from "../../../../shared/copytheirstyle/model";
+import { categories, marketplaces, productSchema, SHORT_DESCRIPTION_MAX, type Product, type RecordItem } from "../../../../shared/copytheirstyle/model";
 import type { Workspace } from "../useWorkspace";
 import { Field, ImagePicker } from "./ui";
 import { blankBrand } from "./BrandModal";
@@ -24,11 +24,13 @@ export const blankProduct: Product = {
   commission: null,
   confirmed: false,
   imageId: null,
+  shortDescription: "",
+  card: null,
 };
 const num = (v: string) => (v === "" ? null : Number(v));
 
 export function ProductModal({ ws, record, brandId, close }: { ws: Workspace; record?: RecordItem<Product>; brandId?: string; close: () => void }) {
-  const [data, setData] = useState<Product>(record?.data ?? { ...blankProduct, brandId: brandId ?? "" });
+  const [data, setData] = useState<Product>(record ? { ...blankProduct, ...record.data } : { ...blankProduct, brandId: brandId ?? "" });
   // Typing a new brand name creates the brand row when the product is saved.
   const [newBrand, setNewBrand] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -144,6 +146,9 @@ export function ProductModal({ ws, record, brandId, close }: { ws: Workspace; re
                 <input value={data.sizes} onChange={(e) => set("sizes", e.target.value)} placeholder="S–XL, LD 100–116 cm" />
               </Field>
             </div>
+            <Field label={`Short description · optional · ${data.shortDescription.length}/${SHORT_DESCRIPTION_MAX}`} hint="Shown on the product card under the name. Keep it factual.">
+              <textarea rows={2} maxLength={SHORT_DESCRIPTION_MAX} value={data.shortDescription} onChange={(e) => set("shortDescription", e.target.value)} placeholder="e.g. Kemeja linen oversized, adem untuk sehari-hari" />
+            </Field>
             <Field label="Material" hint="Only what the listing states. Leave empty if unknown.">
               <input value={data.material} onChange={(e) => set("material", e.target.value)} placeholder="e.g. Linen rami" />
             </Field>

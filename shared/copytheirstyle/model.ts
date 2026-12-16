@@ -61,6 +61,14 @@ export const brandSchema = z.object({
 });
 export type Brand = z.infer<typeof brandSchema>;
 
+export const SHORT_DESCRIPTION_MAX = 160;
+export const productCardSchema = z.object({
+  imageId: z.string().uuid(),
+  /** Fingerprint of what the card shows; a different value means the card is out of date. */
+  key: text.min(1).max(100),
+});
+export type ProductCard = z.infer<typeof productCardSchema>;
+
 export const productSchema = z.object({
   name: text.min(1).max(180),
   /** ID of a row in the brands table; empty = no brand recorded. */
@@ -79,6 +87,10 @@ export const productSchema = z.object({
   commission: z.number().min(0).max(100).nullable().default(null),
   confirmed: z.boolean().default(false),
   imageId: z.string().uuid().nullable().default(null),
+  /** One or two sentences shown on the product card under the name. */
+  shortDescription: text.max(SHORT_DESCRIPTION_MAX).default(""),
+  /** The product card image (photo + name, brand, price, short description), drawn by the dashboard. */
+  card: productCardSchema.nullable().default(null),
 });
 
 export const pieceSchema = z.object({

@@ -2,6 +2,7 @@ import { AlertCircle, CalendarDays, Check, LayoutGrid, Package, PenLine, Refresh
 import { AppSwitcher } from "../../shell/AppSwitcher";
 import { Link } from "./components/ui";
 import { ProductModal } from "./components/ProductModal";
+import { ProductCardSync } from "./components/ProductCards";
 import { BrandModal } from "./components/BrandModal";
 import { BrandsPage, BrandPage } from "./pages/BrandsPage";
 import { useWorkspace, type Workspace } from "./useWorkspace";
@@ -119,6 +120,7 @@ export function App() {
         )}
         {ws.loading ? <p className="cts-muted">Loading…</p> : <Page ws={ws} />}
       </main>
+      <ProductCardSync ws={ws} />
       {ws.productModal && (
         <ProductModal ws={ws} record={ws.productModal.record} brandId={ws.productModal.brandId} close={() => ws.setProductModal(null)} />
       )}

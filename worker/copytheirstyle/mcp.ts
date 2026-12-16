@@ -168,6 +168,7 @@ const productFields = {
   material: S.str("Material as listed; empty if unknown"),
   sellerClaims: S.str("Seller claims (unverified)"),
   notes: S.str("Your notes"),
+  shortDescription: S.str("One or two sentences for the product card (max 160 characters); empty for none"),
   price: { type: ["number", "null"], description: "Price in IDR" },
   commission: { type: ["number", "null"], description: "Commission % (0-100)" },
   confirmed: S.bool("Product and variant confirmed by the user"),
@@ -513,7 +514,7 @@ export const tools: Tool[] = [
       return {
         look: { id: look.id, ...look.data, referenceImageId: look.data.imageId },
         catalogue: s.products.slice(0, 200).map((p: any) => {
-          const { imageId, commission, ...data } = p.data;
+          const { imageId, commission, card, ...data } = p.data;
           return { id: p.id, ...data, brand: brandOf(s, p.data.brandId)?.name ?? "" };
         }),
         guidelines: guidelines.styling,
@@ -535,7 +536,7 @@ export const tools: Tool[] = [
       return {
         look: look ? { id: look.id, ...look.data } : null,
         products: products.map((p: any) => {
-          const { imageId, commission, sellerClaims, ...data } = p.data;
+          const { imageId, commission, sellerClaims, card, ...data } = p.data;
           return { id: p.id, ...data, brand: brandOf(s, p.data.brandId), sellerClaimsUnverified: sellerClaims };
         }),
         readyToSave: products.length > 0 && products.every((p: any) => p.data.confirmed),

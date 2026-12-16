@@ -363,3 +363,64 @@ test("migration 0004 turns product brand text into linked brand rows", async () 
     await mf.dispose();
   }
 });
+
+test("product cards: stored with the product, kept by MCP edits, replaced and deleted cleanly", async () => {
+  const s = await seed();
+  try {
+    const { send, call, tool } = s;
+    const upload = async () => (await json(call(base + "/images", { method: "POST", body: PNG }))).id as string;
+    const photo = await upload();
+    const created = await json(send(base + "/records/product", { name: "Kemeja Linen", category: "Tops", affiliateUrl: A, imageId: photo, shortDescription: "Linen adem" }));
+    assert.equal(created.data.card, null);
+    assert.equal(created.data.shortDescription, "Linen adem");
+    assert.equal((await send(base + "/records/product", { name: "x", category: "Tops", affiliateUrl: A, shortDescription: "y".repeat(161) })).status, 400);
+
+    // A card pointing at a missing image is refused.
+    const missing = await send(base + `/records/product/${created.id}`, { version: created.version, data: { ...created.data, card: { imageId: crypto.randomUUID(), key: "v1-x" } } }, "PUT");
+    assert.equal(missing.status, 400);
+
+    const first = await upload();
+    const v2 = await json(send(base + `/records/product/${created.id}`, { version: created.version, data: { ...created.data, card: { imageId: first, key: "v1-a" } } }, "PUT"));
+    assert.deepEqual(v2.data.card, { imageId: first, key: "v1-a" });
+
+    // MCP edits keep the card; the writing brief does not expose it.
+    const edited = await tool("update_product", { productId: created.id, notes: "fits true to size", shortDescription: "Linen adem, oversized" });
+    assert.equal(edited.isError, false);
+    const after = (await json(send(base + "/state", undefined, "GET"))).products.find((p: any) => p.id === created.id);
+    assert.deepEqual(after.data.card, { imageId: first, key: "v1-a" });
+    assert.equal(after.data.shortDescription, "Linen adem, oversized");
+    const brief = await tool("get_writing_brief", { productId: created.id });
+    assert.ok(!JSON.stringify(brief.data).includes(first));
+
+    // Replacing the card deletes the old image; deleting the product deletes the card.
+    const second = await upload();
+    await json(send(base + `/records/product/${created.id}`, { version: after.version, data: { ...after.data, card: { imageId: second, key: "v1-b" } } }, "PUT"));
+    assert.equal((await call(`${base}/images/${first}`)).status, 404);
+    assert.equal((await call(`${base}/images/${second}`)).status, 200);
+    assert.equal((await send(base + `/records/product/${created.id}`, undefined, "DELETE")).status, 200);
+    assert.equal((await call(`${base}/images/${second}`)).status, 404);
+    assert.equal((await call(`${base}/images/${photo}`)).status, 404);
+  } finally {
+    await s.mf.dispose();
+  }
+});
+
+test("a new product card or short description does not reopen approved posts", async () => {
+  const s = await seed();
+  try {
+    const { send, a, look } = s;
+    const post = await json(
+      send(base + "/records/post", { lookId: look.id, productIds: [a], title: "t", platform: "threads", segments: [`Rajut krem. Link afiliasi: ${A}`], status: "approved" }),
+    );
+    assert.equal(post.data.status, "approved");
+    const state = await json(send(base + "/state", undefined, "GET"));
+    const product = state.products.find((p: any) => p.id === a);
+    const card = (await json(s.call(base + "/images", { method: "POST", body: PNG }))).id;
+    const r = await send(base + `/records/product/${a}`, { version: product.version, data: { ...product.data, shortDescription: "Rajut lembut", card: { imageId: card, key: "v1-z" } } }, "PUT");
+    assert.equal(r.status, 200);
+    const again = (await json(send(base + "/state", undefined, "GET"))).posts.find((p: any) => p.id === post.id);
+    assert.equal(again.data.status, "approved");
+  } finally {
+    await s.mf.dispose();
+  }
+});
