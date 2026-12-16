@@ -8,7 +8,12 @@
     "copytheirstyle": {
       "type": "http",
       "url": "http://127.0.0.1:8787/mcp/copytheirstyle",
-      "headersHelper": "node scripts/mcp-headers.mjs COPYTHEIRSTYLE_MCP_TOKEN"
+      "headersHelper": "node scripts/mcp-headers.mjs MCP_TOKEN"
+    },
+    "copytheirstyle-prod": {
+      "type": "http",
+      "url": "https://rawatlogi.rizkim0071.workers.dev/mcp/copytheirstyle",
+      "headersHelper": "node scripts/mcp-headers.mjs PROD_MCP_TOKEN"
     }
   }
 }

@@ -8,6 +8,10 @@ export type AppEntry = {
   basePath: string;
   /** Brand color for the app's tile and switcher dot. */
   color: string;
+  /** Short lines shown on the home page card. */
+  highlights: string[];
+  /** Platforms the app writes posts for. */
+  platforms: string[];
   load: () => Promise<{ mount: (root: HTMLElement) => void }>;
 };
 
@@ -18,6 +22,8 @@ export const apps: AppEntry[] = [
     tagline: "Evidence-based affiliate content studio for X and Threads",
     basePath: "/rawatlogi",
     color: "#43664a",
+    highlights: ["Products with affiliate links", "Research from Europe PMC / PubMed", "Evidence-checked drafts"],
+    platforms: ["X", "Threads"],
     load: () => import("../apps/rawatlogi/main"),
   },
   {
@@ -26,6 +32,8 @@ export const apps: AppEntry[] = [
     tagline: "Fashion affiliate studio: looks to copy, marketplace products and posts for five platforms",
     basePath: "/copytheirstyle",
     color: "#b4532a",
+    highlights: ["Products from TikTok Shop, Shopee & more", "Looks broken down piece by piece", "AI styling and writing"],
+    platforms: ["X", "Threads", "Facebook", "Pinterest", "TikTok"],
     load: () => import("../apps/copytheirstyle/main"),
   },
 ];

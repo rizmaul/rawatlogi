@@ -8,7 +8,7 @@
 | Transport | MCP Streamable HTTP, stateless JSON (`POST` only) |
 | Auth | `Authorization: Bearer <MCP_TOKEN>` |
 
-The token is the production secret `MCP_TOKEN` set with `wrangler secret put`. It gives **full read and write access**, including approving evidence and posts: share it only with people and tools you trust, keep it out of chats, repos and screenshots, and rotate it if it leaks. The Copy Their Style token does not work here, and this token does not work on Copy Their Style.
+The token is the production secret `MCP_TOKEN` set with `wrangler secret put`. It gives **full read and write access**, including approving evidence and posts: share it only with people and tools you trust, keep it out of chats, repos and screenshots, and rotate it if it leaks. It also opens Copy Their Style, so a leak exposes both workspaces.
 
 ## Claude Code
 

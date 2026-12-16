@@ -6,9 +6,9 @@
 | --- | --- |
 | Endpoint | `https://<your-worker-host>/mcp/copytheirstyle` |
 | Transport | MCP Streamable HTTP, stateless JSON (`POST` only) |
-| Auth | `Authorization: Bearer <COPYTHEIRSTYLE_MCP_TOKEN>` |
+| Auth | `Authorization: Bearer <MCP_TOKEN>` |
 
-The token is the production secret `COPYTHEIRSTYLE_MCP_TOKEN` set with `wrangler secret put`. It gives **full read and write access** to the workspace: share it only with people and tools you trust, keep it out of chats, repos and screenshots, and rotate it if it leaks. The Rawatlogi token does not work here, and this token does not work on Rawatlogi.
+The token is the production secret `MCP_TOKEN` set with `wrangler secret put`, the same token Rawatlogi uses. It gives **full read and write access** to the workspace: share it only with people and tools you trust, keep it out of chats, repos and screenshots, and rotate it if it leaks. It also opens Rawatlogi, so a leak exposes both workspaces.
 
 ## Claude Code
 
