@@ -1,10 +1,11 @@
-import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, PenLine, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { aestheticKeys, aesthetics, matchLevels } from "../../../../shared/copytheirstyle/brand";
 import { lookSchema, type Look, type Piece } from "../../../../shared/copytheirstyle/model";
 import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
 import { LookImages } from "../components/LookImages";
+import { CreatePostModal } from "../components/CreatePostModal";
 import { AskLLM, Empty, Field, ImagePicker, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
 import { PagedList } from "../components/Pager";
 
@@ -29,6 +30,7 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
   const [data, setData] = useState<Look>(normalize(record?.data));
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [creatingPost, setCreatingPost] = useState(false);
   if (id !== "new" && !record)
     return (
       <section className="cts-card">
@@ -78,6 +80,15 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
                 notify={ws.setNotice}
                 fail={ws.setError}
               />
+              <button
+                type="button"
+                className="cts-btn secondary"
+                disabled={dirty}
+                title={dirty ? "Save your changes first" : undefined}
+                onClick={() => setCreatingPost(true)}
+              >
+                <PenLine size={15} /> Create a post
+              </button>
               <AskLLM
                 label="Ask LLM to write posts"
                 text={`Use the copytheirstyle MCP: call get_writing_brief for look ${record.id} ("${data.title}"), write drafts for all five platforms following its guidelines and budgets, then call save_drafts with lookId ${record.id}.`}
@@ -229,6 +240,7 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
           onRemove={(imageId) => set("generatedImages", data.generatedImages.filter((g) => g.imageId !== imageId))}
         />
       )}
+      {creatingPost && record && <CreatePostModal ws={ws} look={record} close={() => setCreatingPost(false)} />}
     </form>
   );
 }

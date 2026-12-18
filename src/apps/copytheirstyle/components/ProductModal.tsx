@@ -26,6 +26,8 @@ export const blankProduct: Product = {
   imageId: null,
   shortDescription: "",
   card: null,
+  images: [],
+  description: "",
 };
 const num = (v: string) => (v === "" ? null : Number(v));
 
@@ -81,7 +83,17 @@ export function ProductModal({ ws, record, brandId, close }: { ws: Workspace; re
                 {error}
               </div>
             )}
-            <ImagePicker label="Product photo" imageId={data.imageId} onChange={(id) => set("imageId", id)} onBusy={setUploading} hint="Used on outfit boards. JPEG, PNG or WebP, up to 5 MB." />
+            {record ? (
+              <p className="cts-muted cts-small">Add, remove and choose photos in the Photos section of the product page.</p>
+            ) : (
+              <ImagePicker
+                label="First photo"
+                imageId={data.imageId}
+                onChange={(id) => setData((d) => ({ ...d, imageId: id, images: id ? [{ imageId: id, source: "upload" }] : [] }))}
+                onBusy={setUploading}
+                hint="Becomes the thumbnail. Add more photos on the product page. JPEG, PNG or WebP, up to 5 MB."
+              />
+            )}
             <div className="cts-grid2">
               <Field label="Marketplace">
                 <select value={data.marketplace} onChange={(e) => set("marketplace", e.target.value as Product["marketplace"])}>
@@ -148,6 +160,9 @@ export function ProductModal({ ws, record, brandId, close }: { ws: Workspace; re
             </div>
             <Field label={`Short description · optional · ${data.shortDescription.length}/${SHORT_DESCRIPTION_MAX}`} hint="Shown on the product card under the name. Keep it factual.">
               <textarea rows={2} maxLength={SHORT_DESCRIPTION_MAX} value={data.shortDescription} onChange={(e) => set("shortDescription", e.target.value)} placeholder="e.g. Kemeja linen oversized, adem untuk sehari-hari" />
+            </Field>
+            <Field label="Description · optional" hint="The full description from the listing or brand: fit, fabric, details. Your LLM reads it over MCP; it is not printed on the card.">
+              <textarea rows={4} maxLength={6000} value={data.description} onChange={(e) => set("description", e.target.value)} />
             </Field>
             <Field label="Material" hint="Only what the listing states. Leave empty if unknown.">
               <input value={data.material} onChange={(e) => set("material", e.target.value)} placeholder="e.g. Linen rami" />

@@ -381,13 +381,13 @@ test("product cards: stored with the product, kept by MCP edits, replaced and de
 
     const first = await upload();
     const v2 = await json(send(base + `/records/product/${created.id}`, { version: created.version, data: { ...created.data, card: { imageId: first, key: "v1-a" } } }, "PUT"));
-    assert.deepEqual(v2.data.card, { imageId: first, key: "v1-a" });
+    assert.deepEqual(v2.data.card, { imageId: first, key: "v1-a", sourceImageId: null });
 
     // MCP edits keep the card; the writing brief does not expose it.
     const edited = await tool("update_product", { productId: created.id, notes: "fits true to size", shortDescription: "Linen adem, oversized" });
     assert.equal(edited.isError, false);
     const after = (await json(send(base + "/state", undefined, "GET"))).products.find((p: any) => p.id === created.id);
-    assert.deepEqual(after.data.card, { imageId: first, key: "v1-a" });
+    assert.deepEqual(after.data.card, { imageId: first, key: "v1-a", sourceImageId: null });
     assert.equal(after.data.shortDescription, "Linen adem, oversized");
     const brief = await tool("get_writing_brief", { productId: created.id });
     assert.ok(!JSON.stringify(brief.data).includes(first));
@@ -420,6 +420,103 @@ test("a new product card or short description does not reopen approved posts", a
     assert.equal(r.status, 200);
     const again = (await json(send(base + "/state", undefined, "GET"))).posts.find((p: any) => p.id === post.id);
     assert.equal(again.data.status, "approved");
+  } finally {
+    await s.mf.dispose();
+  }
+});
+
+test("product photos: thumbnail always in the list, removed photos deleted, description readable over MCP", async () => {
+  const s = await seed();
+  try {
+    const { send, call, tool } = s;
+    const upload = async () => (await json(call(base + "/images", { method: "POST", body: PNG }))).id as string;
+    const [one, two, three] = [await upload(), await upload(), await upload()];
+    // A product saved with only a thumbnail (as before, or over MCP) lists it as its first photo.
+    const created = await json(send(base + "/records/product", { name: "Kemeja", category: "Tops", affiliateUrl: A, imageId: one, description: "Linen 100%, potongan boxy." }));
+    assert.deepEqual(created.data.images, [{ imageId: one, source: "upload" }]);
+    const put = (rec: any, data: any) => send(base + `/records/product/${rec.id}`, { version: rec.version, data: { ...rec.data, ...data } }, "PUT");
+
+    // Add photos and make the third the thumbnail.
+    const v2 = await json(put(created, { images: [...created.data.images, { imageId: two }, { imageId: three }], imageId: three }));
+    assert.equal(v2.data.imageId, three);
+    assert.deepEqual(v2.data.images.map((i: any) => i.imageId), [one, two, three]);
+    assert.equal((await put(v2, { images: [...v2.data.images, { imageId: crypto.randomUUID() }] })).status, 400);
+
+    // Deleting the thumbnail photo: the next photo becomes the thumbnail and the file is deleted.
+    const v3 = await json(put(v2, { images: v2.data.images.filter((i: any) => i.imageId !== three), imageId: null }));
+    assert.equal(v3.data.imageId, one);
+    assert.equal((await call(`${base}/images/${three}`)).status, 404);
+    assert.equal((await call(`${base}/images/${two}`)).status, 200);
+
+    // MCP: description is writable and in the writing brief; photo lists are not.
+    assert.equal((await tool("update_product", { productId: created.id, description: "Linen 100%, boxy, panjang 70 cm." })).isError, false);
+    const brief = await tool("get_writing_brief", { productId: created.id });
+    const product = brief.data.products[0];
+    assert.equal(product.description, "Linen 100%, boxy, panjang 70 cm.");
+    assert.equal(product.images, undefined);
+    const fresh = await tool("get_product", { productId: created.id });
+    assert.equal(fresh.data.data.description, "Linen 100%, boxy, panjang 70 cm.");
+  } finally {
+    await s.mf.dispose();
+  }
+});
+
+test("product mockup: Gemini gets one photo, the result is added after it as a mockup", async () => {
+  const s = await seed();
+  const realFetch = globalThis.fetch;
+  const calls: any[] = [];
+  globalThis.fetch = (async (input: any, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input.url;
+    if (!url.startsWith("https://generativelanguage.googleapis.com/")) return realFetch(input, init);
+    calls.push(JSON.parse(String(init?.body)));
+    return Response.json({ status: "completed", steps: [{ type: "model_output", content: [{ type: "image", mime_type: "image/png", data: PNG_B64 }] }] });
+  }) as typeof fetch;
+  try {
+    const { send, call, env } = s;
+    const upload = async () => (await json(call(base + "/images", { method: "POST", body: PNG }))).id as string;
+    const [one, two] = [await upload(), await upload()];
+    const product = await json(send(base + "/records/product", { name: "Jaket", category: "Outerwear", affiliateUrl: A, imageId: one, images: [{ imageId: one }, { imageId: two }] }));
+    const path = `${base}/products/${product.id}/mockup`;
+    assert.equal((await send(path, { imageId: one })).status, 503);
+    env.GEMINI_API_KEY = "test-key";
+    assert.match((await json(send(path, { imageId: crypto.randomUUID() }))).error, /not one of this product's photos/);
+    const made = await send(path, { imageId: one });
+    assert.equal(made.status, 201);
+    const result: any = await made.json();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].response_format.aspect_ratio, "1:1");
+    assert.equal(calls[0].input.filter((p: any) => p.type === "image").length, 1);
+    assert.match(calls[0].input[0].text, /Pure white \(#FFFFFF\)/);
+    assert.match(calls[0].input[0].text, /Name: Jaket/);
+    const images = result.product.data.images;
+    assert.deepEqual(images.map((i: any) => i.imageId), [one, result.imageId, two]);
+    assert.equal(images[1].source, "mockup");
+    assert.equal(result.product.data.imageId, one, "the thumbnail is unchanged");
+    assert.equal((await call(`${base}/images/${result.imageId}`)).status, 200);
+  } finally {
+    globalThis.fetch = realFetch;
+    await s.mf.dispose();
+  }
+});
+
+test("post images: stored in order, checked, and shared images survive removal from a post", async () => {
+  const s = await seed();
+  try {
+    const { send, call, look, a } = s;
+    const upload = async () => (await json(call(base + "/images", { method: "POST", body: PNG }))).id as string;
+    const [own, card] = [await upload(), await upload()];
+    const state = await json(send(base + "/state", undefined, "GET"));
+    const product = state.products.find((p: any) => p.id === a);
+    await json(send(base + `/records/product/${a}`, { version: product.version, data: { ...product.data, card: { imageId: card, key: "v1-c" } } }, "PUT"));
+    const draft = { lookId: look.id, productIds: [a], title: "Carousel", platform: "tiktok", segments: ["Caption #afiliasi"] };
+    assert.equal((await send(base + "/records/post", { ...draft, images: [own, own] })).status, 400);
+    assert.equal((await send(base + "/records/post", { ...draft, images: [crypto.randomUUID()] })).status, 400);
+    const post = await json(send(base + "/records/post", { ...draft, images: [own, card] }));
+    assert.deepEqual(post.data.images, [own, card]);
+    // Removing both from the post deletes the post's own image but keeps the product card.
+    await json(send(base + `/records/post/${post.id}`, { version: post.version, data: { ...post.data, images: [] } }, "PUT"));
+    assert.equal((await call(`${base}/images/${own}`)).status, 404);
+    assert.equal((await call(`${base}/images/${card}`)).status, 200);
   } finally {
     await s.mf.dispose();
   }

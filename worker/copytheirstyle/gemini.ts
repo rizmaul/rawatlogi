@@ -58,7 +58,12 @@ function errorText(body: any): string {
 }
 
 /** Send the prompt plus product photos; return the generated images (may be fewer than asked). */
-export async function generateImages(config: GeminiConfig, prompt: string, images: InputImage[]): Promise<OutputImage[]> {
+export async function generateImages(
+  config: GeminiConfig,
+  prompt: string,
+  images: InputImage[],
+  output: { aspectRatio?: string; imageSize?: string } = {},
+): Promise<OutputImage[]> {
   if (!config.apiKey)
     throw new HTTPException(503, { message: "Image generation is off. Set the GEMINI_API_KEY secret and restart the API." });
   const body = {
@@ -67,7 +72,7 @@ export async function generateImages(config: GeminiConfig, prompt: string, image
       { type: "text", text: prompt },
       ...images.map((img) => ({ type: "image", mime_type: img.mimeType, data: toBase64(img.bytes) })),
     ],
-    response_format: { type: "image", aspect_ratio: "9:16", image_size: "2K" },
+    response_format: { type: "image", aspect_ratio: output.aspectRatio ?? "9:16", image_size: output.imageSize ?? "2K" },
   };
   let r: Response;
   try {

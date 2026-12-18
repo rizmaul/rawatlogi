@@ -66,7 +66,17 @@ export const productCardSchema = z.object({
   imageId: z.string().uuid(),
   /** Fingerprint of what the card shows; a different value means the card is out of date. */
   key: text.min(1).max(100),
+  /** The product photo the card was drawn from; empty = the thumbnail at the time. */
+  sourceImageId: z.string().uuid().nullable().default(null),
 });
+
+export const MAX_PRODUCT_IMAGES = 20;
+export const productImageSchema = z.object({
+  imageId: z.string().uuid(),
+  /** upload = added by the user or the LLM; mockup = white-background version made with Gemini. */
+  source: z.enum(["upload", "mockup"]).default("upload"),
+});
+export type ProductImage = z.infer<typeof productImageSchema>;
 export type ProductCard = z.infer<typeof productCardSchema>;
 
 export const productSchema = z.object({
@@ -91,7 +101,21 @@ export const productSchema = z.object({
   shortDescription: text.max(SHORT_DESCRIPTION_MAX).default(""),
   /** The product card image (photo + name, brand, price, short description), drawn by the dashboard. */
   card: productCardSchema.nullable().default(null),
+  /** Every photo of the product. imageId (the thumbnail) is always one of them. */
+  images: z.array(productImageSchema).max(MAX_PRODUCT_IMAGES).default([]),
+  /** Full product description from the listing or brand: read by the LLM over MCP, not printed on cards. */
+  description: text.max(6000).default(""),
 });
+
+/**
+ * A product's photos with the thumbnail first if it is missing from the list (products saved before
+ * the list existed, or a thumbnail set over MCP), and a thumbnail when there is none but photos exist.
+ */
+export function normalizeProductImages<T extends { imageId: string | null; images?: ProductImage[] }>(p: T): T & { images: ProductImage[] } {
+  let images = [...(p.images ?? [])].filter((img, i, all) => all.findIndex((x) => x.imageId === img.imageId) === i);
+  if (p.imageId && !images.some((img) => img.imageId === p.imageId)) images = [{ imageId: p.imageId, source: "upload" }, ...images];
+  return { ...p, images: images.slice(0, MAX_PRODUCT_IMAGES), imageId: p.imageId ?? images[0]?.imageId ?? null };
+}
 
 export const pieceSchema = z.object({
   piece: text.min(1).max(200),
@@ -140,6 +164,9 @@ export const lookSchema = z
       });
   });
 
+export const MAX_POST_IMAGES = 20;
+/** Most look images a post made from a look starts with; product cards are added after them. */
+export const MAX_LOOK_IMAGES_IN_POST = 5;
 export const postSchema = z
   .object({
     // Empty lookId = a post about products alone. Empty productIds too = a brand post with no links.
@@ -149,6 +176,8 @@ export const postSchema = z
     platform: z.enum(platforms),
     segments: z.array(text.min(1).max(10000)).min(1).max(12),
     segmentImages: z.array(z.string().uuid().nullable()).max(12).default([]),
+    // The post's own images in posting order (a carousel): look images, then product cards.
+    images: z.array(z.string().uuid()).max(MAX_POST_IMAGES).default([]),
     // Pinterest pin title, at most 100 characters.
     headline: text.max(100).default(""),
     // Destination link for platforms whose text links are not clickable (the Pinterest pin link).
@@ -166,6 +195,7 @@ export const postSchema = z
       ctx.addIssue({ code: "custom", message: `${platformLabels[v.platform]} posts have a single caption` });
     if (v.segmentImages.length > v.segments.length)
       ctx.addIssue({ code: "custom", message: "There are more segment images than segments" });
+    if (new Set(v.images).size !== v.images.length) ctx.addIssue({ code: "custom", message: "An image is in the post twice" });
     if (new Set(v.productIds).size !== v.productIds.length)
       ctx.addIssue({ code: "custom", message: "A product is linked twice" });
     if (v.status === "draft") return;

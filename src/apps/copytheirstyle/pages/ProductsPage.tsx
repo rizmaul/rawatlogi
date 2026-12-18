@@ -5,6 +5,7 @@ import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
 import { AskLLM, Empty, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
 import { ProductCardPanel } from "../components/ProductCards";
+import { ProductPhotos } from "../components/ProductPhotos";
 import { matchesQuery, PagedList, Pagination, SearchInput, usePaged } from "../components/Pager";
 
 export function ProductRow({ ws, record: p }: { ws: Workspace; record: RecordItem<Product> }) {
@@ -180,6 +181,18 @@ export function ProductPage({ ws, id }: { ws: Workspace; id: string }) {
               </a>
             )}
           </p>
+          {d.description && (
+            <>
+              <h3>Description</h3>
+              <p className="cts-pre">{d.description}</p>
+            </>
+          )}
+          {d.shortDescription && (
+            <>
+              <h3>Short description · on the card</h3>
+              <p className="cts-pre">{d.shortDescription}</p>
+            </>
+          )}
           {d.sellerClaims && (
             <>
               <h3>Seller claims · unverified</h3>
@@ -227,6 +240,7 @@ export function ProductPage({ ws, id }: { ws: Workspace; id: string }) {
           />
         </section>
       </div>
+      <ProductPhotos key={p.id} ws={ws} record={p} />
       <ProductCardPanel ws={ws} record={p} />
     </>
   );

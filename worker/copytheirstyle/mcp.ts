@@ -169,6 +169,7 @@ const productFields = {
   sellerClaims: S.str("Seller claims (unverified)"),
   notes: S.str("Your notes"),
   shortDescription: S.str("One or two sentences for the product card (max 160 characters); empty for none"),
+  description: S.str("Full product description from the listing or brand (max 6000 characters): fit, fabric, details, care. Read it before styling or writing; record only what the source states"),
   price: { type: ["number", "null"], description: "Price in IDR" },
   commission: { type: ["number", "null"], description: "Commission % (0-100)" },
   confirmed: S.bool("Product and variant confirmed by the user"),
@@ -386,7 +387,7 @@ export const tools: Tool[] = [
   {
     name: "upload_image",
     title: "Upload an image",
-    description: "Upload a JPEG/PNG/WebP (max 5 MB) as base64 or from an https URL. With productId it becomes the product photo; with brandId the brand logo; with lookId the look's reference image (internal only).",
+    description: "Upload a JPEG/PNG/WebP (max 5 MB) as base64 or from an https URL. With productId it is added to the product's photos and becomes its thumbnail; with brandId the brand logo; with lookId the look's reference image (internal only).",
     inputSchema: S.obj({
       productId: S.str("Attach to this product (optional)"),
       brandId: S.str("Attach to this brand as its logo (optional)"),
@@ -514,7 +515,7 @@ export const tools: Tool[] = [
       return {
         look: { id: look.id, ...look.data, referenceImageId: look.data.imageId },
         catalogue: s.products.slice(0, 200).map((p: any) => {
-          const { imageId, commission, card, ...data } = p.data;
+          const { imageId, commission, card, images, ...data } = p.data;
           return { id: p.id, ...data, brand: brandOf(s, p.data.brandId)?.name ?? "" };
         }),
         guidelines: guidelines.styling,
@@ -536,7 +537,7 @@ export const tools: Tool[] = [
       return {
         look: look ? { id: look.id, ...look.data } : null,
         products: products.map((p: any) => {
-          const { imageId, commission, sellerClaims, card, ...data } = p.data;
+          const { imageId, commission, sellerClaims, card, images, ...data } = p.data;
           return { id: p.id, ...data, brand: brandOf(s, p.data.brandId), sellerClaimsUnverified: sellerClaims };
         }),
         readyToSave: products.length > 0 && products.every((p: any) => p.data.confirmed),

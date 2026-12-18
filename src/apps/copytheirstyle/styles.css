@@ -1231,3 +1231,112 @@ body {
   border-radius: 10px;
   border: 1px solid var(--cts-line);
 }
+
+/* Product photos */
+.cts-photo-grid {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+.cts-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 2px solid var(--cts-line);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  cursor: pointer;
+}
+.cts-photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.cts-photo.on {
+  border-color: var(--cts-clay);
+  box-shadow: 0 0 0 3px var(--cts-blush);
+}
+.cts-photo-tags {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cts-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--cts-paper);
+  border: 1px solid var(--cts-line);
+}
+
+/* Post images */
+.cts-post-images {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+}
+.cts-post-images img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--cts-line);
+  background: #fff;
+}
+.cts-post-image-tools {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+/* Create a post: pick look images */
+.cts-pick-grid {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+}
+.cts-pick-grid .cts-photo img {
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+}
+.cts-pick-grid .cts-photo:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.cts-pick-order {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--cts-clay);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+}
+.cts-strong {
+  font-weight: 600;
+  color: var(--cts-clay-dark);
+}

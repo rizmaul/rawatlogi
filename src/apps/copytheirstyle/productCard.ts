@@ -1,6 +1,6 @@
 // Product card: the product photo with its name, brand, price and short description below,
 // drawn on a canvas in the browser (exact text, the app's own fonts) and stored as a product image.
-import type { Product, ProductCard, RecordItem } from "../../../shared/copytheirstyle/model";
+import { normalizeProductImages, type Product, type ProductCard, type RecordItem } from "../../../shared/copytheirstyle/model";
 import { api, imageUrl, rupiah, uploadImage } from "./lib";
 
 /** 9:16, the same shape as generated look images, so both sit in one carousel. */
@@ -19,14 +19,27 @@ const SANS = "Inter, system-ui, sans-serif";
 
 export type CardInput = { name: string; brand: string; price: number | null; shortDescription: string; imageId: string };
 
-export function cardInput(product: Product, brand: string): CardInput | null {
-  if (!product.imageId) return null;
+/**
+ * The photo a card is drawn from: the one asked for, else the photo the current card was drawn from
+ * (while it is still one of the product's photos), else the thumbnail.
+ */
+export function cardSourceImage(product: Product, sourceImageId?: string | null) {
+  const photos = normalizeProductImages(product).images.map((img) => img.imageId);
+  if (sourceImageId && photos.includes(sourceImageId)) return sourceImageId;
+  const previous = product.card?.sourceImageId;
+  if (previous && photos.includes(previous)) return previous;
+  return product.imageId;
+}
+
+export function cardInput(product: Product, brand: string, sourceImageId?: string | null): CardInput | null {
+  const imageId = cardSourceImage(product, sourceImageId);
+  if (!imageId) return null;
   return {
     name: product.name.trim(),
     brand: brand.trim(),
     price: product.price,
     shortDescription: (product.shortDescription ?? "").trim(),
-    imageId: product.imageId,
+    imageId,
   };
 }
 
@@ -185,12 +198,12 @@ export async function renderProductCard(input: CardInput): Promise<File> {
  * Draw and save a product's card. Saves through the normal product update with a version check,
  * so a product edited meanwhile is left alone (the next pass redraws it). Returns false if skipped.
  */
-export async function saveProductCard(record: RecordItem<Product>, brand: string): Promise<boolean> {
-  const input = cardInput(record.data, brand);
+export async function saveProductCard(record: RecordItem<Product>, brand: string, sourceImageId?: string): Promise<boolean> {
+  const input = cardInput(record.data, brand, sourceImageId);
   if (!input) throw new Error("Add a product photo first.");
   const file = await renderProductCard(input);
   const imageId = await uploadImage(file);
-  const card: ProductCard = { imageId, key: cardKey(input) };
+  const card: ProductCard = { imageId, key: cardKey(input), sourceImageId: input.imageId };
   try {
     await api(`/records/product/${encodeURIComponent(record.id)}`, { version: record.version, data: { ...record.data, card } }, "PUT");
     return true;

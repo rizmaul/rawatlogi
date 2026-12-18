@@ -40,7 +40,7 @@ export type Route =
   | { page: "looks" }
   | { page: "look"; id: string }
   | { page: "studio" }
-  | { page: "post"; id: string; lookId?: string; productId?: string; date?: string }
+  | { page: "post"; id: string; lookId?: string; productId?: string; date?: string; images?: string[] }
   | { page: "calendar" }
   | { page: "settings" }
   | { page: "notFound" };
@@ -62,7 +62,7 @@ export function href(route: Route): string {
     case "brand":
       return `${BASE_PATH}/brands/${enc(route.id)}`;
     case "post":
-      return `${BASE_PATH}/posts/${enc(route.id)}` + q({ look: route.lookId, product: route.productId, date: route.date });
+      return `${BASE_PATH}/posts/${enc(route.id)}` + q({ look: route.lookId, product: route.productId, date: route.date, images: route.images?.join(",") });
     default:
       return `${BASE_PATH}/${route.page}`;
   }
@@ -85,7 +85,14 @@ export function parseRoute(pathname: string, search = ""): Route {
   if (parts.length === 2 && parts[0] === "looks") return { page: "look", id };
   if (parts.length === 2 && parts[0] === "brands") return { page: "brand", id };
   if (parts.length === 2 && parts[0] === "posts")
-    return { page: "post", id, lookId: query.get("look") || "", productId: query.get("product") || "", date: query.get("date") || "" };
+    return {
+      page: "post",
+      id,
+      lookId: query.get("look") || "",
+      productId: query.get("product") || "",
+      date: query.get("date") || "",
+      images: (query.get("images") || "").split(",").filter((v) => /^[0-9a-f-]{36}$/i.test(v)),
+    };
   return { page: "notFound" };
 }
 

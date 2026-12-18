@@ -11,28 +11,63 @@ import {
   postSchema,
   singleSegment,
   weightedLength,
+  MAX_LOOK_IMAGES_IN_POST,
+  MAX_POST_IMAGES,
   type Post,
 } from "../../../../shared/copytheirstyle/model";
 import type { Route } from "../lib";
 import type { Workspace } from "../useWorkspace";
+import { PostImages } from "../components/PostImages";
 import { Empty, Field, ImagePicker, Link, PlatformBadge, StatusTag, Tag, useCopy } from "../components/ui";
+
+const blankPost: Post = {
+  lookId: "",
+  productIds: [],
+  title: "",
+  platform: "x",
+  segments: [""],
+  segmentImages: [],
+  images: [],
+  headline: "",
+  linkUrl: "",
+  aesthetic: null,
+  series: null,
+  status: "draft",
+  scheduledAt: null,
+  publishedUrl: "",
+  publishedAt: null,
+  warnings: [],
+};
 
 export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, { page: "post" }> }) {
   const isNew = route.id === "new";
   const record = isNew ? undefined : ws.state.posts.find((p) => p.id === route.id);
   const [data, setData] = useState<Post>(() => {
-    if (record) return record.data;
+    if (record) return { ...blankPost, ...record.data };
     const look = route.lookId ? ws.look(route.lookId) : undefined;
-    const productIds = look ? [...new Set(look.data.pieces.map((p) => p.productId).filter(Boolean))] : route.productId ? [route.productId] : [];
-    return postSchema.parse({
+    const productIds = look
+      ? [...new Set(look.data.pieces.map((p) => p.productId).filter((id) => !!ws.product(id)))]
+      : route.productId && ws.product(route.productId)
+        ? [route.productId]
+        : [];
+    // The chosen look images, then each linked product's card (or its thumbnail when it has no card).
+    const lookImages = new Set((look?.data.generatedImages ?? []).map((g) => g.imageId));
+    const chosen = (route.images ?? []).filter((id) => lookImages.has(id)).slice(0, MAX_LOOK_IMAGES_IN_POST);
+    const productImages = productIds.map((id) => {
+      const product = ws.product(id)!.data;
+      return product.card?.imageId ?? product.imageId;
+    });
+    // Built directly, not with postSchema.parse: a new post starts with an empty title and caption,
+    // which the schema rightly rejects until the user fills them in.
+    return {
+      ...blankPost,
       lookId: look ? look.id : "",
       productIds,
       title: look ? look.data.title : "",
-      platform: "x",
-      segments: [""],
       aesthetic: look?.data.aesthetic ?? null,
       scheduledAt: route.date ? fromJakarta(route.date + "T09:00") : null,
-    });
+      images: [...new Set([...chosen, ...productImages].filter((id): id is string => !!id))].slice(0, MAX_POST_IMAGES),
+    };
   });
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(0);
@@ -179,7 +214,13 @@ export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, {
             )}
           </section>
           <section className="cts-card">
-            <h2>Products</h2>
+            <PostImages
+              images={data.images}
+              onChange={(images) => set("images", images)}
+              onBusy={(b) => setUploading((n) => n + (b ? 1 : -1))}
+              fail={setError}
+            />
+            <h2 className="cts-gap">Products</h2>
             <p className="cts-muted cts-small">Only these products' affiliate links may appear in the post.</p>
             <div className="cts-checklist">
               {ws.state.products.map((p) => (

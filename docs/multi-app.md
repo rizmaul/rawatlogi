@@ -37,6 +37,9 @@ Like Rawatlogi, Copy Their Style does no writing or styling AI of its own. That 
 
 6. **Product cards** (in the browser, automatic): every product with a photo gets a 9:16 card showing the photo, brand, name, short description and price, to post alongside the looks that use it. The dashboard draws it on a canvas ([src/apps/copytheirstyle/productCard.ts](../src/apps/copytheirstyle/productCard.ts)) and saves it as `card` on the product. Whenever the dashboard is open it draws cards that are missing or out of date, including for products added by your LLM over MCP. The product page shows the card with **Download** and **Regenerate**. Change the layout and bump `LAYOUT_VERSION` to redraw every card.
 
+7. **Product photos** (product page): a product holds up to 20 photos; `imageId` is the thumbnail and is always one of `images`. Click a photo to make a **white-background mockup** of it (Gemini, `POST /api/copytheirstyle/products/:id/mockup`, prompt in [shared/copytheirstyle/productMockupPrompt.ts](../shared/copytheirstyle/productMockupPrompt.ts); counts toward `GEMINI_DAILY_LIMIT`), **set it as the thumbnail**, **draw the product card** from it, or **delete** it. The product's **Description** is the full listing text; your LLM reads it in `get_product` and the briefs, and it is never printed on the card.
+8. **Create a post from a look**: on a saved look, *Create a post* lets you choose up to 5 of its generated images. The new post starts with them, followed by each linked product's card (or its thumbnail when it has no card). A post's images are kept in order with the post; download them to post by hand.
+
 The look and product pages have "Ask LLM to…" buttons that copy a ready-made request naming these tools, to paste into your LLM.
 
 ## How isolation works

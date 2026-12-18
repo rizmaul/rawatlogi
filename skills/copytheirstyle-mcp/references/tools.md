@@ -14,7 +14,7 @@ All list tools take `page` (1-based) and `pageSize` (max 50, default 20).
 | | `delete_brand` | `brandId` | Refused while products link it |
 | Products | `list_products` | – | `query`, `category`, `brandId` |
 | | `get_product` | `productId` | Includes its brand and the looks and posts using it |
-| | `create_product` | `name`, `category`, `affiliateUrl` | Also `brandId`, `variant`, `marketplace`, `listingUrl`, `colors`, `sizes`, `material`, `sellerClaims`, `notes`, `shortDescription` (max 160 chars, shown on the product card), `price` (IDR), `commission` (%), `confirmed`, `imageId`. The dashboard draws the product card itself |
+| | `create_product` | `name`, `category`, `affiliateUrl` | Also `brandId`, `variant`, `marketplace`, `listingUrl`, `colors`, `sizes`, `material`, `sellerClaims`, `notes`, `description` (full listing description, max 6000 chars), `shortDescription` (max 160 chars, shown on the product card), `price` (IDR), `commission` (%), `confirmed`, `imageId`. The dashboard draws the product card itself |
 | | `update_product` | `productId` | Only fields given change. Content edits send linked approved posts back to draft |
 | | `delete_product` | `productId` | Refused while in use |
 | Images | `upload_image` | `imageBase64` or `imageUrl` | With `productId` → product photo; with `lookId` → look reference (internal) |

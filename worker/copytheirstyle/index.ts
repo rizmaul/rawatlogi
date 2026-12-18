@@ -22,7 +22,14 @@ import { registerBrandRoutes } from "./brands";
 import { registerMcp } from "./mcp";
 import { generateImages } from "./gemini";
 import { lookImagePrompt } from "../../shared/copytheirstyle/lookImagePrompt";
-import { MAX_GENERATED_IMAGES, type GeneratedImage } from "../../shared/copytheirstyle/model";
+import { productMockupPrompt } from "../../shared/copytheirstyle/productMockupPrompt";
+import {
+  MAX_GENERATED_IMAGES,
+  MAX_PRODUCT_IMAGES,
+  normalizeProductImages,
+  type GeneratedImage,
+  type ProductImage,
+} from "../../shared/copytheirstyle/model";
 
 const app = new Hono<{ Bindings: StyleEnv }>();
 const imageKey = (id: string) => "images/" + id;
@@ -107,7 +114,7 @@ async function imageReferenced(db: D1Database, id: string) {
   if (logo) return true;
   const row = await db
     .prepare(
-      "SELECT id FROM records WHERE (kind IN ('product','look') AND json_extract(data,'$.imageId')=?1) OR (kind='product' AND json_extract(data,'$.card.imageId')=?1) OR (kind='look' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.generatedImages')) WHERE json_extract(value,'$.imageId')=?1)) OR (kind='post' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.segmentImages')) WHERE value=?1)) LIMIT 1",
+      "SELECT id FROM records WHERE (kind IN ('product','look') AND json_extract(data,'$.imageId')=?1) OR (kind='product' AND (json_extract(data,'$.card.imageId')=?1 OR EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.images')) WHERE json_extract(value,'$.imageId')=?1))) OR (kind='post' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.images')) WHERE value=?1)) OR (kind='look' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.generatedImages')) WHERE json_extract(value,'$.imageId')=?1)) OR (kind='post' AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.segmentImages')) WHERE value=?1)) LIMIT 1",
     )
     .bind(id)
     .first();
@@ -128,6 +135,7 @@ async function requireImage(env: StyleEnv, id: string | null | undefined, what: 
     fail(`The ${what} is unavailable. Upload it again before saving.`);
 }
 
+const productImageIds = (p: Partial<Product>) => [p.imageId, p.card?.imageId, ...(p.images ?? []).map((i) => i.imageId)];
 const lookImageIds = (look: Partial<Look>) => [
   look.imageId,
   ...(look.generatedImages ?? []).map((g) => g.imageId),
@@ -202,6 +210,49 @@ app.post("/api/looks/:id/images", async (c) => {
   throw new HTTPException(409, { message: "The look kept changing while saving the images. Try again." });
 });
 
+// ---- Product mockup (Gemini) ----
+// Turns one product photo into a clean white-background product shot and adds it to the product's
+// photos. The thumbnail and the card are left as they are.
+app.post("/api/products/:id/mockup", async (c) => {
+  const { imageId } = z.object({ imageId: z.string().uuid() }).parse(await c.req.json());
+  if (!c.env.BUCKET) throw new HTTPException(503, { message: "Image storage is not active. Restart the local API." });
+  const product = await get<Product>(c.env.DB, c.req.param("id"), "product");
+  const images = normalizeProductImages(product.data).images;
+  if (!images.some((img) => img.imageId === imageId)) fail("That photo is not one of this product's photos.");
+  if (images.length >= MAX_PRODUCT_IMAGES) fail(`A product holds at most ${MAX_PRODUCT_IMAGES} photos. Delete one first.`);
+  const object = await c.env.BUCKET.get(imageKey(imageId));
+  if (!object) fail("The photo is missing from storage. Upload it again.");
+  const bytes = new Uint8Array(await object!.arrayBuffer());
+  await countGeneration(c.env);
+  const brand = product.data.brandId ? (await getBrand(c.env.DB, product.data.brandId).catch(() => null))?.data.name ?? "" : "";
+  const [result] = await generateImages(
+    { apiKey: c.env.GEMINI_API_KEY, model: c.env.GEMINI_IMAGE_MODEL },
+    productMockupPrompt({ ...product.data, brand }),
+    [{ mimeType: imageContentType(bytes) ?? "image/jpeg", bytes }],
+    { aspectRatio: "1:1" },
+  );
+  const contentType = imageContentType(result.bytes);
+  if (!contentType) fail("Gemini returned an image in a format that cannot be stored. Try again.");
+  const newId = crypto.randomUUID();
+  await c.env.BUCKET.put(imageKey(newId), result.bytes, {
+    httpMetadata: { contentType: contentType! },
+    customMetadata: { uploadedAt: now(), source: "gemini-mockup", productId: product.id },
+  });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const current = await get<Product>(c.env.DB, product.id, "product");
+    const data = normalizeProductImages(current.data);
+    const at = data.images.findIndex((img) => img.imageId === imageId);
+    const next = [...data.images];
+    next.splice(at < 0 ? next.length : at + 1, 0, { imageId: newId, source: "mockup" });
+    const saved = await c.env.DB.prepare("UPDATE records SET data=?,version=version+1,updated_at=? WHERE id=? AND kind='product' AND version=?")
+      .bind(JSON.stringify({ ...data, images: next.slice(0, MAX_PRODUCT_IMAGES) }), now(), product.id, current.version)
+      .run();
+    if (saved.meta.changes) return c.json({ product: await get<Product>(c.env.DB, product.id, "product"), imageId: newId }, 201);
+  }
+  await cleanupImages(c.env, [newId]);
+  throw new HTTPException(409, { message: "The product kept changing while saving the mockup. Try again." });
+});
+
 // ---- State and export ----
 app.get("/api/state", async (c) => {
   const [brands, products, looks, posts] = await Promise.all([
@@ -226,7 +277,7 @@ const schemas = { product: productSchema, look: lookSchema, post: postSchema };
 async function validateLinks(env: StyleEnv, kind: Kind, data: any) {
   if (kind === "product") {
     if (data.brandId) await getBrand(env.DB, data.brandId);
-    await requireImage(env, data.imageId, "product photo");
+    for (const img of data.images as ProductImage[]) await requireImage(env, img.imageId, "product photo");
     return requireImage(env, data.card?.imageId, "product card");
   }
   if (kind === "look") {
@@ -236,6 +287,7 @@ async function validateLinks(env: StyleEnv, kind: Kind, data: any) {
   }
   const post = data as Post;
   for (const id of post.segmentImages) await requireImage(env, id, "segment image");
+  for (const id of post.images) await requireImage(env, id, "post image");
   if (post.lookId) {
     const look = await get<Look>(env.DB, post.lookId, "look");
     if (post.status !== "draft" && !look.data.approved) fail("Approve the look before approving a post about it.");
@@ -271,7 +323,8 @@ const changedBesides = (a: any, b: any, ignore: string[]) =>
 app.post("/api/records/:kind", async (c) => {
   const kind = c.req.param("kind") as Kind;
   if (!schemas[kind]) throw new HTTPException(404);
-  const data = schemas[kind].parse(await c.req.json());
+  let data: any = schemas[kind].parse(await c.req.json());
+  if (kind === "product") data = normalizeProductImages(data);
   await validateLinks(c.env, kind, data);
   const id = crypto.randomUUID(), stamp = now();
   await c.env.DB.prepare("INSERT INTO records(id,kind,data,created_at,updated_at) VALUES(?,?,?,?,?)")
@@ -284,7 +337,8 @@ app.put("/api/records/:kind/:id", async (c) => {
   if (!schemas[kind]) throw new HTTPException(404);
   const body = z.object({ version: z.number().int().positive(), data: z.unknown() }).parse(await c.req.json());
   const previous = await get<any>(c.env.DB, c.req.param("id"), kind);
-  const data: any = schemas[kind].parse(body.data);
+  let data: any = schemas[kind].parse(body.data);
+  if (kind === "product") data = normalizeProductImages(data);
   if (previous.version !== body.version) throw new HTTPException(409, { message: "This record changed. Reload before saving." });
   if (kind === "post") {
     if (previous.data.status === "published") fail("Published posts are read-only. Create a new draft for revisions.");
@@ -297,17 +351,22 @@ app.put("/api/records/:kind/:id", async (c) => {
     .run();
   if (!result.meta.changes) throw new HTTPException(409, { message: "Record changed; reload before saving." });
   if (kind === "post")
-    await cleanupImages(c.env, (previous.data.segmentImages ?? []).filter((id: string | null) => !data.segmentImages.includes(id)));
+    await cleanupImages(
+      c.env,
+      [...(previous.data.segmentImages ?? []), ...(previous.data.images ?? [])].filter(
+        (id: string | null) => !data.segmentImages.includes(id) && !data.images.includes(id),
+      ),
+    );
   else if (kind === "look") {
     const kept = new Set(lookImageIds(data));
     await cleanupImages(c.env, lookImageIds(previous.data).filter((id) => !kept.has(id)));
   } else if (kind === "product") {
-    const kept = new Set([data.imageId, data.card?.imageId]);
-    await cleanupImages(c.env, [previous.data.imageId, previous.data.card?.imageId].filter((id) => !kept.has(id)));
+    const kept = new Set(productImageIds(data));
+    await cleanupImages(c.env, productImageIds(previous.data).filter((id) => !kept.has(id)));
   } else await cleanupImages(c.env, previous.data.imageId !== data.imageId ? [previous.data.imageId] : []);
   // A photo-only change does not alter what an approved post says.
   // The card and short description appear only on the card image, never in post text.
-  if (kind === "product" && changedBesides(data, previous.data, ["imageId", "card", "shortDescription"]))
+  if (kind === "product" && changedBesides(data, previous.data, ["imageId", "images", "card", "shortDescription", "description"]))
     await reopenPosts(c.env, (p) => p.productIds.includes(previous.id), "Linked product details changed. Review this draft again.");
   if (kind === "look" && changedBesides(data, previous.data, ["imageId", "generatedImages"]))
     await reopenPosts(c.env, (p) => p.lookId === previous.id, "The linked look changed. Review this draft again.");
@@ -330,7 +389,11 @@ app.delete("/api/records/:kind/:id", async (c) => {
   await c.env.DB.prepare("DELETE FROM records WHERE id=? AND kind=?").bind(id, kind).run();
   await cleanupImages(
     c.env,
-    kind === "post" ? record.data.segmentImages ?? [] : kind === "look" ? lookImageIds(record.data) : [record.data.imageId, record.data.card?.imageId],
+    kind === "post"
+      ? [...(record.data.segmentImages ?? []), ...(record.data.images ?? [])]
+      : kind === "look"
+        ? lookImageIds(record.data)
+        : productImageIds(record.data),
   );
   return c.json({ ok: true });
 });
