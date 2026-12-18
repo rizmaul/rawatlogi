@@ -20,7 +20,11 @@ export type { StyleEnv } from "./db";
 import { registerDraftRoutes } from "./drafts";
 import { registerBrandRoutes } from "./brands";
 import { registerMcp } from "./mcp";
-import { generateImages } from "./gemini";
+import { generateImages, generateJson } from "./gemini";
+import { captionPrompt, captionSchema } from "../../shared/copytheirstyle/captionPrompt";
+import { writingContractIssues } from "../../shared/copytheirstyle/writing";
+import { aestheticKeys, seriesKeys } from "../../shared/copytheirstyle/brand";
+import { platforms, type Platform } from "../../shared/copytheirstyle/model";
 import { lookImagePrompt } from "../../shared/copytheirstyle/lookImagePrompt";
 import { productMockupPrompt } from "../../shared/copytheirstyle/productMockupPrompt";
 import {
@@ -156,7 +160,7 @@ async function countGeneration(env: StyleEnv) {
     .bind(day, limit)
     .run();
   if (!result.meta.changes || limit === 0)
-    throw new HTTPException(429, { message: `The daily limit of ${limit} image generations is reached. Try again tomorrow.` });
+    throw new HTTPException(429, { message: `The daily limit of ${limit} Gemini generations (images and captions) is reached. Try again tomorrow.` });
 }
 app.post("/api/looks/:id/images", async (c) => {
   const { productIds } = z
@@ -254,6 +258,81 @@ app.post("/api/products/:id/mockup", async (c) => {
 });
 
 // ---- State and export ----
+// ---- Captions (Gemini) ----
+// Writes captions for the ticked platforms from the look, its products and the writing guidelines.
+// Nothing is saved: the post page fills its editors and the user reviews and saves. The result is
+// checked with the save_drafts contract; one retry gets the failed checks, then any left are returned.
+const captionRequest = z.object({
+  lookId: z.string().max(100).default(""),
+  productIds: z.array(z.string().min(1).max(100)).min(1, "Link products first: create the post from a look.").max(10),
+  platforms: z.array(z.enum(platforms)).min(1, "Tick at least one platform.").max(platforms.length),
+  title: z.string().max(250).default(""),
+  aesthetic: z.string().max(40).nullable().default(null),
+  series: z.string().max(40).nullable().default(null),
+  guidance: z.string().max(1000).default(""),
+});
+const captionAnswer = z.object({
+  title: z.string().max(250).default(""),
+  headline: z.string().max(300).default(""),
+  pinterestLink: z.string().max(2000).default(""),
+  warnings: z.array(z.string().max(2000)).max(30).default([]),
+  aesthetic: z.string().nullable().default(null),
+  series: z.string().nullable().default(null),
+  x: z.array(z.string().max(10000)).max(12).optional(),
+  threads: z.array(z.string().max(10000)).max(12).optional(),
+  facebook: z.array(z.string().max(10000)).max(12).optional(),
+  pinterest: z.array(z.string().max(10000)).max(12).optional(),
+  tiktok: z.array(z.string().max(10000)).max(12).optional(),
+});
+app.post("/api/captions", async (c) => {
+  const req = captionRequest.parse(await c.req.json());
+  const chosen = platforms.filter((p) => req.platforms.includes(p)) as Platform[];
+  const look = req.lookId ? await get<Look>(c.env.DB, req.lookId, "look") : null;
+  const products = await Promise.all([...new Set(req.productIds)].map((id) => get<Product>(c.env.DB, id, "product")));
+  const brandNames = new Map<string, string>();
+  for (const p of products)
+    if (p.data.brandId && !brandNames.has(p.data.brandId))
+      brandNames.set(p.data.brandId, (await getBrand(c.env.DB, p.data.brandId).catch(() => null))?.data.name ?? "");
+  const affiliateUrls = products.map((p) => p.data.affiliateUrl).filter(Boolean);
+  const subject = {
+    look: look
+      ? (({ imageId, generatedImages, ...rest }) => ({ id: look.id, ...rest }))(look.data as Look & Record<string, unknown>)
+      : null,
+    products: products.map((p) => {
+      const { imageId, commission, card, images, sellerClaims, brandId, ...rest } = p.data as Product & Record<string, any>;
+      return { id: p.id, ...rest, brand: brandNames.get(brandId) || null, sellerClaimsUnverified: sellerClaims };
+    }),
+    affiliateUrls,
+    title: req.title,
+    aesthetic: req.aesthetic,
+    series: req.series,
+    guidance: req.guidance,
+  };
+  const schema = captionSchema(chosen, aestheticKeys, seriesKeys);
+  const config = { apiKey: c.env.GEMINI_API_KEY, model: c.env.GEMINI_TEXT_MODEL };
+  await countGeneration(c.env);
+  let answer = captionAnswer.parse(await generateJson(config, captionPrompt(subject, chosen), schema));
+  let issues = writingContractIssues(answer, affiliateUrls, chosen);
+  if (issues.length) {
+    const retry = captionAnswer.safeParse(await generateJson(config, captionPrompt(subject, chosen, issues), schema).catch(() => null));
+    if (retry.success) {
+      const retryIssues = writingContractIssues(retry.data, affiliateUrls, chosen);
+      if (retryIssues.length <= issues.length) [answer, issues] = [retry.data, retryIssues];
+    }
+  }
+  const captions = Object.fromEntries(chosen.map((p) => [p, (answer[p] ?? []).map((s) => s.trim()).filter(Boolean)]));
+  return c.json({
+    title: answer.title.trim(),
+    headline: chosen.includes("pinterest") ? answer.headline.trim().slice(0, 100) : "",
+    pinterestLink: chosen.includes("pinterest") && affiliateUrls.includes(answer.pinterestLink) ? answer.pinterestLink : "",
+    aesthetic: (aestheticKeys as string[]).includes(answer.aesthetic ?? "") ? answer.aesthetic : null,
+    series: (seriesKeys as string[]).includes(answer.series ?? "") ? answer.series : null,
+    warnings: answer.warnings.map((w) => w.trim()).filter(Boolean),
+    captions,
+    issues,
+  });
+});
+
 app.get("/api/state", async (c) => {
   const [brands, products, looks, posts] = await Promise.all([
     listBrands(c.env.DB),

@@ -20,6 +20,7 @@ export type Env = {
   COPYTHEIRSTYLE_BUCKET?: R2Bucket;
   GEMINI_API_KEY?: string;
   GEMINI_IMAGE_MODEL?: string;
+  GEMINI_TEXT_MODEL?: string;
   GEMINI_DAILY_LIMIT?: string;
 };
 
@@ -48,6 +49,7 @@ export const APPS: Record<"rawatlogi" | "copytheirstyle", Mounted> = {
       MCP_TOKEN: e.MCP_TOKEN, // shared with Rawatlogi
       GEMINI_API_KEY: e.GEMINI_API_KEY,
       GEMINI_IMAGE_MODEL: e.GEMINI_IMAGE_MODEL,
+      GEMINI_TEXT_MODEL: e.GEMINI_TEXT_MODEL,
       GEMINI_DAILY_LIMIT: e.GEMINI_DAILY_LIMIT,
     }),
   },

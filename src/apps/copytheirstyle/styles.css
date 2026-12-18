@@ -1287,8 +1287,11 @@ body {
   padding: 0;
   margin: 10px 0 12px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 12px;
+}
+.cts-post-images li {
+  min-width: 0;
 }
 .cts-post-images img {
   display: block;
@@ -1299,10 +1302,18 @@ body {
   border: 1px solid var(--cts-line);
   background: #fff;
 }
+/* Four equal buttons that always fit the tile's width. */
 .cts-post-image-tools {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 4px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  margin-top: 6px;
+}
+.cts-post-image-tools .cts-icon-btn {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  border-radius: 7px;
 }
 
 /* Create a post: pick look images */
@@ -1339,4 +1350,44 @@ body {
 .cts-strong {
   font-weight: 600;
   color: var(--cts-clay-dark);
+}
+.cts-linked-products li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--cts-line);
+}
+.cts-linked-products li:last-child {
+  border-bottom: 0;
+}
+/* New post: platform checklist and one caption editor per ticked platform. */
+.cts-platform-picks {
+  border: 0;
+  padding: 0;
+  margin: 0 0 14px;
+}
+.cts-check-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.cts-check-chip input {
+  accent-color: var(--cts-clay, #b4532a);
+  margin: 0;
+}
+.cts-write-captions {
+  padding: 12px 14px;
+  margin: 4px 0 14px;
+  border: 1px dashed var(--cts-line);
+  border-radius: 12px;
+}
+.cts-caption + .cts-caption {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--cts-line);
+}
+.cts-caption-head {
+  margin-bottom: 8px;
+}
+.cts-caption-head h3 {
+  margin: 0;
 }

@@ -4,17 +4,28 @@ import {
   limitFor,
   linksInText,
   platforms,
+  singleSegment,
   urlsIn,
   weightedLength,
   type DraftResult,
+  type Platform,
 } from "./model.ts";
 
-/** Measured problems in a draft. Empty means it can be saved. */
-export function writingContractIssues(result: DraftResult, affiliateUrls: string[]) {
+/**
+ * Measured problems in a draft. Empty means it can be saved. `only` limits the check to some
+ * platforms (captions written in the app for the platforms the user ticked).
+ */
+export function writingContractIssues(
+  result: Pick<DraftResult, "pinterestLink"> & Partial<Record<Platform, string[]>>,
+  affiliateUrls: string[],
+  only: readonly Platform[] = platforms,
+) {
   const issues: string[] = [];
   const allowed = new Set(affiliateUrls);
-  for (const platform of platforms) {
-    const segments = result[platform];
+  for (const platform of only) {
+    const segments = result[platform] ?? [];
+    if (!segments.length) issues.push(`${platform}: write the caption.`);
+    if (singleSegment(platform) && segments.length > 1) issues.push(`${platform}: write exactly one caption.`);
     if ((platform === "x" || platform === "threads") && segments.length > 4)
       issues.push(`${platform}: use at most four segments.`);
     segments.forEach((text, index) => {
@@ -34,7 +45,7 @@ export function writingContractIssues(result: DraftResult, affiliateUrls: string
       if (!segments.some(hasDisclosure)) issues.push(`${platform}: add a clear afiliasi disclosure.`);
     }
   }
-  if (!allowed.has(result.pinterestLink)) issues.push("pinterestLink must be one of the linked products' exact affiliate URLs.");
+  if (only.includes("pinterest") && !allowed.has(result.pinterestLink)) issues.push("pinterestLink must be one of the linked products' exact affiliate URLs.");
   return issues;
 }
 

@@ -4,6 +4,7 @@
 import { HTTPException } from "hono/http-exception";
 
 export const DEFAULT_IMAGE_MODEL = "gemini-nano-banana-3";
+export const DEFAULT_TEXT_MODEL = "gemini-3.5-flash-lite";
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const API_REVISION = "2026-05-20";
 
@@ -57,23 +58,9 @@ function errorText(body: any): string {
   return typeof message === "string" ? message.slice(0, 300) : "";
 }
 
-/** Send the prompt plus product photos; return the generated images (may be fewer than asked). */
-export async function generateImages(
-  config: GeminiConfig,
-  prompt: string,
-  images: InputImage[],
-  output: { aspectRatio?: string; imageSize?: string } = {},
-): Promise<OutputImage[]> {
+async function send(config: GeminiConfig, body: unknown) {
   if (!config.apiKey)
-    throw new HTTPException(503, { message: "Image generation is off. Set the GEMINI_API_KEY secret and restart the API." });
-  const body = {
-    model: config.model || DEFAULT_IMAGE_MODEL,
-    input: [
-      { type: "text", text: prompt },
-      ...images.map((img) => ({ type: "image", mime_type: img.mimeType, data: toBase64(img.bytes) })),
-    ],
-    response_format: { type: "image", aspect_ratio: output.aspectRatio ?? "9:16", image_size: output.imageSize ?? "2K" },
-  };
+    throw new HTTPException(503, { message: "Gemini is off. Set the GEMINI_API_KEY secret and restart the API." });
   let r: Response;
   try {
     r = await fetch(ENDPOINT, {
@@ -87,12 +74,71 @@ export async function generateImages(
   const result: any = await r.json().catch(() => null);
   if (!r.ok) {
     const detail = errorText(result);
-    const status = r.status === 429 ? 429 : 502;
-    throw new HTTPException(status, {
+    throw new HTTPException(r.status === 429 ? 429 : 502, {
       message: `Gemini refused the request (HTTP ${r.status})${detail ? ": " + detail : "."}`,
     });
   }
   if (result?.status === "failed") throw new HTTPException(502, { message: "Gemini failed: " + (errorText(result) || "no reason given") });
+  return result;
+}
+
+/**
+ * The model's final text. Prefers the `output_text` convenience field; otherwise joins the text items
+ * of the last model output step (thought steps are skipped).
+ */
+export function textIn(response: any): string {
+  if (typeof response?.output_text === "string" && response.output_text.trim()) return response.output_text;
+  const steps: any[] = Array.isArray(response?.steps) ? response.steps : Array.isArray(response?.outputs) ? response.outputs : [];
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const step = steps[i];
+    if (!step || step.type === "thought" || step.thought === true) continue;
+    const content: any[] = Array.isArray(step.content) ? step.content : step.type === "text" ? [step] : [];
+    const text = content.filter((c) => c?.type === "text" && typeof c.text === "string" && c.thought !== true).map((c) => c.text).join("");
+    if (text.trim()) return text;
+  }
+  return "";
+}
+
+/** Ask a text model for JSON that follows `schema`; returns the parsed value (not yet validated). */
+export async function generateJson(config: GeminiConfig, prompt: string, schema: Record<string, unknown>): Promise<unknown> {
+  const result = await send(config, {
+    model: config.model || DEFAULT_TEXT_MODEL,
+    input: prompt,
+    response_format: { type: "text", mime_type: "application/json", schema },
+    generation_config: { thinking_level: "low" },
+    store: false,
+  });
+  const text = textIn(result).trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  if (!text)
+    throw new HTTPException(502, {
+      message:
+        result?.status === "incomplete"
+          ? "Gemini stopped before finishing the captions. Try again."
+          : "Gemini returned no text. It may have blocked the request; try again or write the captions yourself.",
+    });
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new HTTPException(502, { message: "Gemini returned captions in an unreadable format. Try again." });
+  }
+}
+
+/** Send the prompt plus product photos; return the generated images (may be fewer than asked). */
+export async function generateImages(
+  config: GeminiConfig,
+  prompt: string,
+  images: InputImage[],
+  output: { aspectRatio?: string; imageSize?: string } = {},
+): Promise<OutputImage[]> {
+  const body = {
+    model: config.model || DEFAULT_IMAGE_MODEL,
+    input: [
+      { type: "text", text: prompt },
+      ...images.map((img) => ({ type: "image", mime_type: img.mimeType, data: toBase64(img.bytes) })),
+    ],
+    response_format: { type: "image", aspect_ratio: output.aspectRatio ?? "9:16", image_size: output.imageSize ?? "2K" },
+  };
+  const result = await send(config, body);
   const out = imagesIn(result?.steps ?? result?.outputs ?? result?.candidates ?? result);
   if (!out.length)
     throw new HTTPException(502, {

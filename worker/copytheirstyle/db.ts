@@ -11,6 +11,8 @@ export type StyleEnv = {
   // Gemini API key (Worker secret) and optional model override for look image generation.
   GEMINI_API_KEY?: string;
   GEMINI_IMAGE_MODEL?: string;
+  // Optional model override for caption writing (default gemini-3.5-flash-lite).
+  GEMINI_TEXT_MODEL?: string;
   // Generation requests allowed per Jakarta day (default 20).
   GEMINI_DAILY_LIMIT?: string;
   // Set only by the MCP handler on internal sub-requests; never present on real requests.

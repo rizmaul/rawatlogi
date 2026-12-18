@@ -1,22 +1,59 @@
 // A post's images in posting order: reorder, remove, add more, download.
-import { ArrowLeft, ArrowRight, Download, ImagePlus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, FolderDown, ImagePlus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { MAX_POST_IMAGES } from "../../../../shared/copytheirstyle/model";
 import { imageUrl, uploadImage } from "../lib";
+import { makeZip, slug } from "../zip";
+
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+/** Download every image of a post as one .zip, numbered in posting order. */
+async function downloadAll(images: string[], title: string) {
+  const name = slug(title);
+  const entries = await Promise.all(
+    images.map(async (id, i) => {
+      const r = await fetch(imageUrl(id));
+      if (!r.ok) throw new Error(`Image ${i + 1} could not be downloaded.`);
+      const type = (r.headers.get("Content-Type") || "").split(";")[0];
+      return { name: `${String(i + 1).padStart(2, "0")}-${name}.${EXT[type] ?? "jpg"}`, bytes: new Uint8Array(await r.arrayBuffer()) };
+    }),
+  );
+  const url = URL.createObjectURL(makeZip(entries));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${name}-images.zip`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
 
 export function PostImages({
   images,
+  title,
   onChange,
   onBusy,
   fail,
 }: {
   images: string[];
+  title: string;
   onChange: (images: string[]) => void;
   onBusy: (busy: boolean) => void;
   fail: (message: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [zipping, setZipping] = useState(false);
+  async function all() {
+    setZipping(true);
+    try {
+      await downloadAll(images, title);
+    } catch (e) {
+      fail((e as Error).message);
+    } finally {
+      setZipping(false);
+    }
+  }
   const move = (i: number, by: number) => {
     const next = [...images];
     [next[i], next[i + by]] = [next[i + by], next[i]];
@@ -77,9 +114,16 @@ export function PostImages({
         </ol>
       )}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => add(e.target.files)} />
-      <button type="button" className="cts-btn secondary" disabled={uploading || images.length >= MAX_POST_IMAGES} onClick={() => input.current?.click()}>
-        <ImagePlus size={15} /> {uploading ? "Uploading…" : "Add images"}
-      </button>
+      <div className="cts-row-inline">
+        <button type="button" className="cts-btn secondary" disabled={uploading || images.length >= MAX_POST_IMAGES} onClick={() => input.current?.click()}>
+          <ImagePlus size={15} /> {uploading ? "Uploading…" : "Add images"}
+        </button>
+        {images.length > 0 && (
+          <button type="button" className="cts-btn secondary" disabled={zipping} onClick={all}>
+            <FolderDown size={15} /> {zipping ? "Preparing…" : `Download all (${images.length})`}
+          </button>
+        )}
+      </div>
     </>
   );
 }

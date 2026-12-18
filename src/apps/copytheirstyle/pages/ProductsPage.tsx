@@ -1,4 +1,4 @@
-import { ExternalLink, Pencil, PenLine, Plus } from "lucide-react";
+import { ExternalLink, Pencil, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { categories, marketplaces, type Product, type RecordItem } from "../../../../shared/copytheirstyle/model";
 import { rupiah } from "../lib";
@@ -153,9 +153,6 @@ export function ProductPage({ ws, id }: { ws: Workspace; id: string }) {
             notify={ws.setNotice}
             fail={ws.setError}
           />
-          <Link className="cts-btn primary" to={{ page: "post", id: "new", productId: id }} go={ws.go}>
-            <PenLine size={15} /> Write a post
-          </Link>
         </div>
       </div>
       <div className="cts-split">

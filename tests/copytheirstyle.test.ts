@@ -521,3 +521,58 @@ test("post images: stored in order, checked, and shared images survive removal f
     await s.mf.dispose();
   }
 });
+
+test("captions: Gemini writes only the ticked platforms, a failed check gets one retry, nothing is saved", async () => {
+  const s = await seed();
+  const realFetch = globalThis.fetch;
+  const calls: any[] = [];
+  const answers: unknown[] = [];
+  globalThis.fetch = (async (input: any, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input.url;
+    if (!url.startsWith("https://generativelanguage.googleapis.com/")) return realFetch(input, init);
+    calls.push(JSON.parse(String(init?.body)));
+    const text = JSON.stringify(answers.shift());
+    // Thought step first, the answer in the model output, as the Interactions API returns it.
+    return Response.json({ status: "completed", steps: [{ type: "thought", content: [{ type: "text", text: "{}" }] }, { type: "model_output", content: [{ type: "text", text }] }] });
+  }) as typeof fetch;
+  try {
+    const { send, call, env, a, b, look } = s;
+    const path = base + "/captions";
+    const body = { lookId: look.id, productIds: [a, b], platforms: ["tiktok", "x"] };
+    assert.equal((await send(path, body)).status, 503, "no key: Gemini is off");
+    env.GEMINI_API_KEY = "test-key";
+    assert.match((await json(send(path, { ...body, productIds: [] }))).error, /Link products first/);
+    assert.match((await json(send(path, { ...body, platforms: [] }))).error, /Tick at least one platform/);
+
+    const good = draft();
+    // First answer puts a URL in TikTok (not clickable there); the retry fixes it.
+    answers.push({ ...good, tiktok: [`Cek di ${A} #afiliasi`] }, good);
+    const res = await send(path, { ...body, guidance: "Fokus ke rajutnya" });
+    assert.equal(res.status, 200);
+    const out: any = await res.json();
+    assert.equal(calls.length, 2, "one retry after the failed check");
+    assert.match(calls[1].input, /PREVIOUS ATTEMPT FAILED/);
+    assert.match(calls[1].input, /tiktok: do not put URLs/);
+    assert.equal(calls[0].model, "gemini-3.5-flash-lite");
+    assert.equal(calls[0].response_format.mime_type, "application/json");
+    assert.deepEqual(calls[0].response_format.schema.required.filter((k: string) => ["x", "threads", "facebook", "pinterest", "tiktok"].includes(k)), ["x", "tiktok"]);
+    assert.match(calls[0].input, /Fokus ke rajutnya/);
+    assert.match(calls[0].input, /Rajut Krem/);
+    assert.deepEqual(Object.keys(out.captions).sort(), ["tiktok", "x"]);
+    assert.deepEqual(out.captions.x, good.x);
+    assert.deepEqual(out.issues, []);
+    assert.equal(out.pinterestLink, "", "Pinterest was not asked");
+
+    // Still failing after the retry: the captions come back with the remaining issues.
+    answers.push({ ...good, x: ["Tanpa link"] }, { ...good, x: ["Masih tanpa link"] });
+    const left: any = await json(send(path, body));
+    assert.ok(left.issues.some((i: string) => i.startsWith("x: include at least one")));
+    assert.deepEqual(left.captions.x, ["Masih tanpa link"], "the retry wins when it is no worse");
+
+    // Captions are never saved as posts, and each request counts toward the daily cap.
+    assert.equal(((await json(call(base + "/state"))) as any).posts.length, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+    await s.mf.dispose();
+  }
+});

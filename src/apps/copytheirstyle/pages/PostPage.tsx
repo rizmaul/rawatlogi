@@ -1,24 +1,34 @@
-import { Check, Copy, Plus, Trash2 } from "lucide-react";
+import { Check, Copy, Sparkles, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { aestheticKeys, aesthetics, brandHashtags, series, seriesKeys } from "../../../../shared/copytheirstyle/brand";
 import {
   fromJakarta,
   jakartaInput,
-  limitFor,
-  linksInText,
   platformLabels,
   platforms,
   postSchema,
-  singleSegment,
-  weightedLength,
   MAX_LOOK_IMAGES_IN_POST,
   MAX_POST_IMAGES,
+  type Platform,
   type Post,
 } from "../../../../shared/copytheirstyle/model";
-import type { Route } from "../lib";
+import { api, type Route } from "../lib";
+import { blankCaption, CaptionEditor, type Caption } from "../components/CaptionEditor";
 import type { Workspace } from "../useWorkspace";
 import { PostImages } from "../components/PostImages";
-import { Empty, Field, ImagePicker, Link, PlatformBadge, StatusTag, Tag, useCopy } from "../components/ui";
+import { Empty, Field, Link, PlatformBadge, StatusTag, Tag, Thumb, useCopy } from "../components/ui";
+
+type CaptionResult = {
+  title: string;
+  headline: string;
+  pinterestLink: string;
+  aesthetic: Post["aesthetic"];
+  series: Post["series"];
+  warnings: string[];
+  captions: Partial<Record<Platform, string[]>>;
+  issues: string[];
+};
+const hasText = (c: Caption) => c.segments.some((s) => s.trim()) || !!c.headline.trim();
 
 const blankPost: Post = {
   lookId: "",
@@ -69,6 +79,20 @@ export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, {
       images: [...new Set([...chosen, ...productImages].filter((id): id is string => !!id))].slice(0, MAX_POST_IMAGES),
     };
   });
+  // Captions per platform. A saved post edits its own platform; a new post can tick several platforms
+  // and is saved as one post per platform, sharing images, products, schedule and status.
+  const [chosen, setChosen] = useState<Platform[]>(() => (record ? [record.data.platform] : []));
+  const [captions, setCaptions] = useState<Record<Platform, Caption>>(() => {
+    const all = Object.fromEntries(platforms.map((p) => [p, blankCaption])) as Record<Platform, Caption>;
+    if (record) {
+      const d = { ...blankPost, ...record.data };
+      all[d.platform] = { segments: d.segments, segmentImages: d.segmentImages, headline: d.headline, linkUrl: d.linkUrl };
+    }
+    return all;
+  });
+  const [guidance, setGuidance] = useState("");
+  const [writing, setWriting] = useState(false);
+  const [issues, setIssues] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(0);
   const copy = useCopy(ws.setNotice, setError);
@@ -82,28 +106,107 @@ export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, {
     );
   const readOnly = record?.data.status === "published";
   const set = <K extends keyof Post>(key: K, value: Post[K]) => setData((d) => ({ ...d, [key]: value }));
-  const setSegment = (i: number, text: string) => set("segments", data.segments.map((s, j) => (j === i ? text : s)));
-  const setImage = (i: number, id: string | null) =>
-    set(
-      "segmentImages",
-      data.segments.map((_, j) => (j === i ? id : (data.segmentImages[j] ?? null))),
-    );
   const look = data.lookId ? ws.look(data.lookId) : undefined;
   const linked = data.productIds.map((id) => ws.product(id)).filter((p) => !!p);
-  const single = singleSegment(data.platform);
+  const links = linked.map((p) => ({ name: p!.data.name, url: p!.data.affiliateUrl })).filter((l) => !!l.url);
   const hashtags = brandHashtags(data).join(" ");
+  const ordered = platforms.filter((p) => chosen.includes(p));
+  const setCaption = (p: Platform, next: Caption) => setCaptions((all) => ({ ...all, [p]: next }));
+  const onBusy = (b: boolean) => setUploading((n) => n + (b ? 1 : -1));
+  const toggle = (p: Platform) => setChosen((list) => (list.includes(p) ? list.filter((x) => x !== p) : [...list, p]));
+
+  /** The post saved for one platform: the shared fields plus that platform's caption. */
+  function postFor(p: Platform): Post {
+    const c = captions[p];
+    const segmentImages = c.segmentImages.slice(0, c.segments.length);
+    while (segmentImages.length && segmentImages[segmentImages.length - 1] === null) segmentImages.pop();
+    return {
+      ...data,
+      platform: p,
+      segments: c.segments,
+      segmentImages,
+      headline: p === "pinterest" ? c.headline : "",
+      linkUrl: p === "pinterest" ? c.linkUrl : "",
+    };
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
-    const segmentImages = data.segmentImages.slice(0, data.segments.length);
-    while (segmentImages.length && segmentImages[segmentImages.length - 1] === null) segmentImages.pop();
-    const parsed = postSchema.safeParse({ ...data, segmentImages });
-    if (!parsed.success) return setError(parsed.error.issues.map((i) => i.message).join(" · "));
+    if (!ordered.length) return setError("Tick at least one platform.");
+    const parsed = ordered.map((p) => ({ p, result: postSchema.safeParse(postFor(p)) }));
+    const bad = parsed.filter((x) => !x.result.success);
+    if (bad.length)
+      return setError(
+        bad.map((x) => `${platformLabels[x.p]}: ${x.result.error!.issues.map((i) => i.message).join(", ")}`).join(" · "),
+      );
+    if (record) {
+      try {
+        await ws.save("post", parsed[0].result.data!, record);
+      } catch (err) {
+        setError((err as Error).message);
+      }
+      return;
+    }
+    const saved: { p: Platform; id: string }[] = [];
+    for (const { p, result } of parsed) {
+      try {
+        saved.push({ p, id: (await ws.save("post", result.data!)).id });
+      } catch (err) {
+        // Keep the unsaved platforms ticked so pressing Save again only saves those.
+        setChosen((list) => list.filter((x) => !saved.some((s) => s.p === x)));
+        return setError(
+          (saved.length ? `Saved ${saved.map((s) => platformLabels[s.p]).join(", ")}. ` : "") +
+            `${platformLabels[p]} was not saved: ${(err as Error).message}`,
+        );
+      }
+    }
+    if (saved.length === 1) return ws.go({ page: "post", id: saved[0].id });
+    ws.setNotice(`${saved.length} posts saved: ${saved.map((s) => platformLabels[s.p]).join(", ")}`);
+    ws.go({ page: "studio" });
+  }
+
+  async function writeCaptions() {
+    setError("");
+    setIssues([]);
+    const filled = ordered.filter((p) => hasText(captions[p]));
+    if (filled.length && !confirm(`Replace the captions you already have for ${filled.map((p) => platformLabels[p]).join(", ")}?`)) return;
+    setWriting(true);
     try {
-      const saved = await ws.save("post", parsed.data, record);
-      if (isNew) ws.go({ page: "post", id: saved.id });
+      const result = await api<CaptionResult>("/captions", {
+        lookId: data.lookId,
+        productIds: data.productIds,
+        platforms: ordered,
+        title: data.title,
+        aesthetic: data.aesthetic,
+        series: data.series,
+        guidance: guidance.trim(),
+      });
+      setCaptions((all) => {
+        const next = { ...all };
+        for (const p of ordered) {
+          const segments = result.captions[p]?.length ? result.captions[p]! : [""];
+          next[p] = {
+            segments,
+            segmentImages: all[p].segmentImages.slice(0, segments.length),
+            headline: p === "pinterest" ? result.headline || all[p].headline : all[p].headline,
+            linkUrl: p === "pinterest" ? result.pinterestLink || all[p].linkUrl : all[p].linkUrl,
+          };
+        }
+        return next;
+      });
+      setData((d) => ({
+        ...d,
+        title: d.title.trim() ? d.title : result.title || d.title,
+        aesthetic: d.aesthetic ?? result.aesthetic,
+        series: d.series ?? result.series,
+        warnings: [...new Set([...d.warnings, ...result.warnings])].slice(0, 30),
+      }));
+      setIssues(result.issues);
+      ws.setNotice(`Captions written for ${ordered.map((p) => platformLabels[p]).join(", ")}. Review them before saving.`);
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setWriting(false);
     }
   }
   async function remove() {
@@ -114,18 +217,21 @@ export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, {
       <div className="cts-page-head">
         <div>
           <p className="cts-eyebrow">
-            {platformLabels[data.platform]} post{look ? " · " + look.data.title : ""}
+            {record ? `${platformLabels[data.platform]} post` : "New post"}
+            {look ? " · " + look.data.title : ""}
           </p>
           <h1>{data.title || "New post"}</h1>
           {record && <StatusTag status={record.data.status} />}
         </div>
         <div className="cts-actions">
-          <button type="button" className="cts-btn secondary" onClick={() => copy(data.segments.join("\n\n"))}>
-            <Copy size={15} /> Copy text
-          </button>
+          {record && (
+            <button type="button" className="cts-btn secondary" onClick={() => copy(captions[data.platform].segments.join("\n\n"))}>
+              <Copy size={15} /> Copy text
+            </button>
+          )}
           {!readOnly && (
-            <button type="submit" className="cts-btn primary" disabled={ws.busy || uploading > 0}>
-              <Check size={16} /> Save post
+            <button type="submit" className="cts-btn primary" disabled={ws.busy || writing || uploading > 0 || !ordered.length}>
+              <Check size={16} /> {record || ordered.length < 2 ? "Save post" : `Save ${ordered.length} posts`}
             </button>
           )}
         </div>
@@ -140,104 +246,103 @@ export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, {
         <div className="cts-split wide-left">
           <section className="cts-card">
             {isNew && (
-              <Field label="Platform">
+              <fieldset className="cts-platform-picks">
+                <legend className="cts-label">Platforms</legend>
+                <p className="cts-muted cts-small">Tick every platform to post on. Each gets its own caption and is saved as its own post.</p>
                 <div className="cts-chips">
                   {platforms.map((p) => (
-                    <button
-                      type="button"
-                      key={p}
-                      className={"cts-chip" + (data.platform === p ? " on" : "")}
-                      onClick={() => setData((d) => ({ ...d, platform: p, segments: singleSegment(p) ? [d.segments.join("\n\n")] : d.segments }))}
-                    >
+                    <label key={p} className={"cts-chip cts-check-chip" + (chosen.includes(p) ? " on" : "")}>
+                      <input type="checkbox" checked={chosen.includes(p)} onChange={() => toggle(p)} />
                       {platformLabels[p]}
-                    </button>
+                    </label>
                   ))}
                 </div>
-              </Field>
+              </fieldset>
             )}
             <Field label="Internal title">
               <input required value={data.title} onChange={(e) => set("title", e.target.value)} />
             </Field>
-            {data.platform === "pinterest" && (
-              <Field label="Pin title" hint={`${data.headline.length}/100`}>
-                <input maxLength={100} value={data.headline} onChange={(e) => set("headline", e.target.value)} />
-              </Field>
+            {!readOnly && ordered.length > 0 && (
+              <div className="cts-write-captions">
+                <Field label="Direction for Gemini · optional" hint="For example: focus on the blazer, mention it works for kondangan.">
+                  <input maxLength={1000} value={guidance} onChange={(e) => setGuidance(e.target.value)} />
+                </Field>
+                <button
+                  type="button"
+                  className="cts-btn secondary"
+                  disabled={writing || !data.productIds.length}
+                  title={data.productIds.length ? undefined : "Link products first: create the post from a look"}
+                  onClick={writeCaptions}
+                >
+                  <Sparkles size={15} /> {writing ? "Writing captions…" : ordered.length > 1 ? `Create captions (${ordered.length})` : "Create captions"}
+                </button>
+                {!data.productIds.length && <p className="cts-muted cts-small">Captions need linked products. Create the post from a look.</p>}
+              </div>
             )}
-            {data.segments.map((text, i) => {
-              const length = weightedLength(text, data.platform);
-              const over = length > limitFor(data.platform);
-              return (
-                <div key={i} className="cts-segment">
-                  <div className="cts-row-inline between">
-                    <span className="cts-label">{single ? "Caption" : `Segment ${i + 1}`}</span>
-                    <span className={"cts-counter" + (over ? " over" : "")}>
-                      {length}/{limitFor(data.platform)}
-                    </span>
-                  </div>
-                  <textarea rows={single ? 9 : 5} value={text} onChange={(e) => setSegment(i, e.target.value)} aria-label={single ? "Caption" : `Segment ${i + 1}`} />
-                  <div className="cts-row-inline between">
-                    <ImagePicker
-                      label="Image"
-                      imageId={data.segmentImages[i] ?? null}
-                      onChange={(id) => setImage(i, id)}
-                      onBusy={(b) => setUploading((n) => n + (b ? 1 : -1))}
-                    />
-                    <span className="cts-stack">
-                      <button type="button" className="cts-btn text" onClick={() => copy(text)}>
-                        <Copy size={13} /> Copy
-                      </button>
-                      {!single && data.segments.length > 1 && (
-                        <button
-                          type="button"
-                          className="cts-btn text danger"
-                          onClick={() => setData((d) => ({ ...d, segments: d.segments.filter((_, j) => j !== i), segmentImages: d.segmentImages.filter((_, j) => j !== i) }))}
-                        >
-                          <Trash2 size={13} /> Remove
-                        </button>
-                      )}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-            {!single && (
-              <button type="button" className="cts-btn secondary" disabled={data.segments.length >= 12} onClick={() => set("segments", [...data.segments, ""])}>
-                <Plus size={15} /> Add segment
-              </button>
+            {issues.length > 0 && (
+              <div className="cts-banner" role="status">
+                <strong>Check these before saving:</strong>
+                <ul>
+                  {issues.map((i) => (
+                    <li key={i}>{i}</li>
+                  ))}
+                </ul>
+              </div>
             )}
-            {data.platform !== "x" && hashtags && <p className="cts-muted cts-small">Suggested hashtags: {hashtags}</p>}
-            {!linksInText(data.platform) && (
-              <p className="cts-muted cts-small">
-                Links in {platformLabels[data.platform]} text aren't clickable.{" "}
-                {data.platform === "pinterest" ? "Set the pin link below." : "Use your TikTok Shop showcase or link in bio."}
-              </p>
-            )}
+            {ordered.map((p) => (
+              <CaptionEditor
+                key={p}
+                platform={p}
+                value={captions[p]}
+                onChange={(next) => setCaption(p, next)}
+                links={links}
+                hashtags={hashtags}
+                copy={copy}
+                onBusy={onBusy}
+                heading={isNew}
+              />
+            ))}
+            {isNew && !ordered.length && <p className="cts-muted">Tick a platform above to write its caption.</p>}
           </section>
           <section className="cts-card">
             <PostImages
               images={data.images}
+              title={data.title}
               onChange={(images) => set("images", images)}
-              onBusy={(b) => setUploading((n) => n + (b ? 1 : -1))}
+              onBusy={onBusy}
               fail={setError}
             />
             <h2 className="cts-gap">Products</h2>
-            <p className="cts-muted cts-small">Only these products' affiliate links may appear in the post.</p>
-            <div className="cts-checklist">
-              {ws.state.products.map((p) => (
-                <label key={p.id} className="cts-check">
-                  <input
-                    type="checkbox"
-                    checked={data.productIds.includes(p.id)}
-                    onChange={(e) => set("productIds", e.target.checked ? [...data.productIds, p.id] : data.productIds.filter((x) => x !== p.id))}
-                  />
-                  <span>
-                    {p.data.name}
-                    {!p.data.confirmed && <Tag tone="warn">to check</Tag>}
-                  </span>
-                </label>
-              ))}
-              {!ws.state.products.length && <p className="cts-muted">No products yet.</p>}
-            </div>
+            <p className="cts-muted cts-small">
+              {look ? (
+                <>
+                  From the look{" "}
+                  <Link to={{ page: "look", id: look.id }} go={ws.go}>
+                    {look.data.title}
+                  </Link>
+                  . Only these products' affiliate links may appear in the post.
+                </>
+              ) : (
+                "Only these products' affiliate links may appear in the post."
+              )}
+            </p>
+            {linked.length > 0 ? (
+              <ul className="cts-plain cts-linked-products">
+                {linked.map((p) => (
+                  <li key={p!.id} className="cts-row-inline">
+                    <Thumb imageId={p!.data.imageId} label={p!.data.name} size="sm" />
+                    <Link to={{ page: "product", id: p!.id }} go={ws.go}>
+                      {p!.data.name}
+                    </Link>
+                    {!p!.data.confirmed && <Tag tone="warn">to check</Tag>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="cts-muted">
+                No products linked. To link products, open a look and use <strong>Create a post</strong>: the post gets the products of its pieces.
+              </p>
+            )}
             {linked.length > 0 && (
               <details className="cts-details">
                 <summary>Affiliate links</summary>
@@ -250,18 +355,6 @@ export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, {
                   </p>
                 ))}
               </details>
-            )}
-            {data.platform === "pinterest" && (
-              <Field label="Pin link">
-                <select value={data.linkUrl} onChange={(e) => set("linkUrl", e.target.value)}>
-                  <option value="">Not set</option>
-                  {linked.map((p) => (
-                    <option key={p!.id} value={p!.data.affiliateUrl}>
-                      {p!.data.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
             )}
             <div className="cts-grid2">
               <Field label="Style">
