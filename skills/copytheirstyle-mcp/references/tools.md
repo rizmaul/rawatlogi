@@ -17,7 +17,9 @@ All list tools take `page` (1-based) and `pageSize` (max 50, default 20).
 | | `create_product` | `name`, `category`, `affiliateUrl` | Also `brandId`, `variant`, `marketplace`, `listingUrl`, `colors`, `sizes`, `material`, `sellerClaims`, `notes`, `description` (full listing description, max 6000 chars), `shortDescription` (max 160 chars, shown on the product card), `price` (IDR), `commission` (%), `confirmed`, `imageId`. The dashboard draws the product card itself |
 | | `update_product` | `productId` | Only fields given change. Content edits send linked approved posts back to draft |
 | | `delete_product` | `productId` | Refused while in use |
-| Images | `upload_image` | `imageBase64` or `imageUrl` | With `productId` → product photo; with `lookId` → look reference (internal) |
+| Images | `upload_image` | `imageBase64` or `imageUrl` | With `productId` → product photo (becomes thumbnail); `brandId` → logo; `lookId` → look reference (internal); `postId` → appended to the post carousel |
+| | `set_product_photos` | `productId` | `imageIds` (new order; left-out photos are deleted), `thumbnailId` |
+| | `generate_product_mockup` | `productId` | `imageId` (default thumbnail). Gemini white-background shot added after that photo. Uses the daily generation limit; only on request |
 | | `upload_post_segment_image` | `postId`, `segmentIndex` + image | Replaces that segment's image |
 | | `get_image` | `imageId` | Returns image content |
 | Looks | `list_looks` | – | `query`, `approved`, `aesthetic` |
@@ -25,13 +27,17 @@ All list tools take `page` (1-based) and `pageSize` (max 50, default 20).
 | | `create_look` | `title` | Also `inspiration`, `sourceUrl`, `imageId`, `aesthetic`, `occasion`, `description`, `pieces[]`, `approved` |
 | | `update_look` | `lookId` | `pieces` replaces the whole list. Edits send approved posts back to draft |
 | | `delete_look` | `lookId` | Refused while posts use it |
+| | `generate_look_images` | `lookId` | `productIds` (1-10 linked products with photos; default all). Gemini; daily limit; only on request |
+| | `remove_look_images` | `lookId`, `imageIds` | Removes generated images |
 | Styling | `get_styling_brief` | `lookId` | Look, catalogue, guidelines. Apply with `update_look` |
 | Writing | `get_writing_brief` | `lookId` or `productId` | Products, guidelines, budgets, `readyToSave` |
 | | `save_drafts` | `draft` + `lookId` or `productId` | Creates 5 draft posts |
+| | `generate_captions` | `lookId` and/or `productIds` | `platforms`, `title`, `aesthetic`, `series`, `guidance`. Gemini drafts checked by the save_drafts rules; nothing saved; returns `issues`. Daily limit; only on request |
 | Posts | `list_posts` | – | `lookId`, `productId`, `status`, `platform`, `scheduled` |
 | | `get_post` | `postId` | |
 | | `create_post` | `title`, `platform`, `segments` | Prefer `save_drafts` |
-| | `update_post` | `postId` | `segments`, `headline`, `linkUrl`, `aesthetic`, `series`, `scheduledAtJakarta`, `status`, `publishedUrl`, `warnings`, `segmentImages` |
+| | `update_post` | `postId` | `segments`, `headline`, `linkUrl`, `aesthetic`, `series`, `scheduledAtJakarta`, `status`, `publishedUrl`, `warnings`, `segmentImages`, `images` (carousel order) |
+| | `schedule_posts` | `items` (1-50 `{ postId, scheduledAtJakarta?, status? }`) | Batch schedule/unschedule/approve; returns `saved` and `failed` per post |
 | | `delete_post` | `postId` | Unpublished only |
 | | `get_image_brief` | `postId` | Sizes, product photos, image guidelines |
 | Delete | `delete_records` | `items` (1-100 `{ kind, id }`, kind `brand`/`product`/`look`/`post`) | Only when the user asks. Posts go first, then looks, products, brands; single-delete rules apply; returns `deleted` and `refused` (with reasons) |

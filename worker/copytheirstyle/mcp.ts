@@ -13,7 +13,9 @@ import { colorFamilies, confidences, matchesStyle, occasions, patterns, seasons,
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const SERVER_INFO = { name: "copytheirstyle", title: "Copy Their Style fashion affiliate studio", version: "0.1.0" };
 const INSTRUCTIONS = `Copy Their Style stores fashion affiliate products (TikTok Shop, Shopee, Tokopedia, Lazada…), looks to copy (style references with pieces linked to products), drafts for X, Threads, Facebook, Pinterest and TikTok, and a WIB posting calendar. It is unrelated to Rawatlogi.
-You (the AI client) do all the thinking; Copy Their Style only stores and validates. It has no AI of its own.
+You (the AI client) do the thinking; Copy Their Style stores and validates. Its only AI is Gemini, which the dashboard also uses: generate_look_images, generate_product_mockup and generate_captions. Each call counts against a shared daily generation limit, so use them only when the user asks.
+Photos: upload_image adds product photos (the newest becomes the thumbnail); set_product_photos reorders, removes or picks the thumbnail. Post carousels: update_post images, or upload_image with postId. Product card images are drawn by the dashboard when it is open.
+Calendar: schedule_posts schedules, approves or unschedules many posts in one call.
 Styling: get_styling_brief -> break the look into pieces and match catalogue products -> update_look with the pieces the user accepts.
 Brands: each product links one brand by brandId (list_brands / create_brand). Reuse an existing brand (match names case-insensitively) before creating one.
 Writing: get_writing_brief (a look or a product) -> write all five platforms following its guidelines and budgets -> save_drafts (validated: only the linked products' exact affiliate URLs, disclosure, lengths).
@@ -267,6 +269,7 @@ const postFields = {
   scheduledAtJakarta: { type: ["string", "null"], description: 'Schedule in WIB, "YYYY-MM-DDTHH:mm"; null to unschedule' },
   publishedUrl: S.str("Real published post URL (required for published)"),
   warnings: S.arr({ type: "string" }, "Review notes"),
+  images: S.arr({ type: "string" }, "The post's own images in posting order (carousel, max 20): image IDs from upload_image, look images or product cards"),
 };
 function postChanges(args: Json) {
   const { scheduledAtJakarta, ...rest } = args;
@@ -436,21 +439,26 @@ export const tools: Tool[] = [
   {
     name: "upload_image",
     title: "Upload an image",
-    description: "Upload a JPEG/PNG/WebP (max 5 MB) as base64 or from an https URL. With productId it is added to the product's photos and becomes its thumbnail; with brandId the brand logo; with lookId the look's reference image (internal only).",
+    description: "Upload a JPEG/PNG/WebP (max 5 MB) as base64 or from an https URL. With productId it is added to the product's photos and becomes its thumbnail; with brandId the brand logo; with lookId the look's reference image (internal only); with postId it is added to the end of the post's carousel images.",
     inputSchema: S.obj({
       productId: S.str("Attach to this product (optional)"),
       brandId: S.str("Attach to this brand as its logo (optional)"),
       lookId: S.str("Attach to this look as its reference (optional)"),
+      postId: S.str("Add to the end of this post's carousel images (optional)"),
       imageBase64: S.str("Image bytes as base64 or data: URL"),
       imageUrl: S.str("https URL of the image"),
     }),
     annotations: { ...WRITE, openWorldHint: true },
     async run(args, ctx) {
-      if ([args.productId, args.lookId, args.brandId].filter(Boolean).length > 1) throw new ToolError("Attach to one product, brand or look, not several.");
+      if ([args.productId, args.lookId, args.brandId, args.postId].filter(Boolean).length > 1) throw new ToolError("Attach to one product, brand, look or post, not several.");
       const image = await ctx.call("POST", "/api/images", undefined, await imageBytes(args));
       if (args.brandId) return { image, brand: await updateBrand(ctx, String(args.brandId), { logoImageId: image.id }) };
       if (args.productId) return { image, product: await update(ctx, "product", String(args.productId), { imageId: image.id }) };
       if (args.lookId) return { image, look: await update(ctx, "look", String(args.lookId), { imageId: image.id }) };
+      if (args.postId) {
+        const post = find((await state(ctx)).posts, String(args.postId), "Post");
+        return { image, post: await update(ctx, "post", post.id, { images: [...(post.data.images ?? []), image.id] }) };
+      }
       return { image };
     },
   },
@@ -709,6 +717,165 @@ export const tools: Tool[] = [
     async run(args, ctx) {
       if (!Array.isArray(args.items) || !args.items.length) throw new ToolError('"items" must list at least one { kind, id }.');
       return ctx.call("POST", "/api/delete", { items: args.items });
+    },
+  },
+  {
+    name: "set_product_photos",
+    title: "Reorder, remove or pick product photos",
+    description:
+      "Manage a product's photos like the dashboard: give imageIds to set the order (photos left out are deleted, along with their files), and/or thumbnailId to pick the thumbnail. Get the current list from get_product (data.images). Removing the thumbnail makes the first remaining photo the thumbnail.",
+    inputSchema: S.obj(
+      {
+        productId: S.str("Product ID"),
+        imageIds: S.arr({ type: "string" }, "Photo image IDs in the new order; only IDs already in the product's photos. Omit to keep the list"),
+        thumbnailId: S.str("Photo image ID to use as the thumbnail; must be one of the photos"),
+      },
+      ["productId"],
+    ),
+    annotations: DELETE,
+    async run(args, ctx) {
+      const product = find((await state(ctx)).products, need(args, "productId"), "Product");
+      const current: any[] = product.data.images?.length ? product.data.images : product.data.imageId ? [{ imageId: product.data.imageId, source: "upload" }] : [];
+      let images = current;
+      if (args.imageIds !== undefined) {
+        if (!Array.isArray(args.imageIds)) throw new ToolError('"imageIds" must be a list.');
+        const byId = new Map(current.map((i) => [i.imageId, i]));
+        const unknown = args.imageIds.filter((id: string) => !byId.has(id));
+        if (unknown.length) throw new ToolError(`Not this product's photos: ${unknown.join(", ")}`);
+        images = [...new Set<string>(args.imageIds)].map((id) => byId.get(id));
+      }
+      let imageId = product.data.imageId;
+      if (args.thumbnailId) {
+        if (!images.some((i) => i.imageId === args.thumbnailId)) throw new ToolError("thumbnailId must be one of the product's photos.");
+        imageId = args.thumbnailId;
+      } else if (!images.some((i) => i.imageId === imageId)) imageId = images[0]?.imageId ?? null;
+      return update(ctx, "product", product.id, { images, imageId });
+    },
+  },
+  {
+    name: "generate_product_mockup",
+    title: "Generate a product mockup (Gemini)",
+    description:
+      "Turn one of a product's photos into a clean white-background product shot with Gemini, added right after that photo. The thumbnail and card stay. Counts against the daily generation limit; only on the user's request. View the result with get_image.",
+    inputSchema: S.obj({ productId: S.str("Product ID"), imageId: S.str("One of the product's photo IDs (data.images); default the thumbnail") }, ["productId"]),
+    annotations: { ...WRITE, openWorldHint: true },
+    async run(args, ctx) {
+      const product = find((await state(ctx)).products, need(args, "productId"), "Product");
+      const imageId = String(args.imageId || product.data.imageId || "");
+      if (!imageId) throw new ToolError("This product has no photo. Upload one with upload_image first.");
+      return ctx.call("POST", `/api/products/${encodeURIComponent(product.id)}/mockup`, { imageId });
+    },
+  },
+  {
+    name: "generate_look_images",
+    title: "Generate look images (Gemini)",
+    description:
+      "Generate on-model images of a look with Gemini from the photos of chosen linked products (1-10 product IDs that are the look's pieces and have photos). Stored in the look's generatedImages (max 30). Counts against the daily generation limit; only on the user's request.",
+    inputSchema: S.obj(
+      { lookId: S.str("Look ID"), productIds: S.arr({ type: "string" }, "Linked product IDs to show (1-10); default all linked products with photos, up to 10") },
+      ["lookId"],
+    ),
+    annotations: { ...WRITE, openWorldHint: true },
+    async run(args, ctx) {
+      const s = await state(ctx);
+      const look = find(s.looks, need(args, "lookId"), "Look");
+      let productIds: string[] = Array.isArray(args.productIds) && args.productIds.length ? args.productIds : [];
+      if (!productIds.length)
+        productIds = [...new Set<string>(look.data.pieces.map((p: any) => p.productId).filter(Boolean))]
+          .filter((id) => s.products.find((p: any) => p.id === id)?.data.imageId)
+          .slice(0, 10);
+      if (!productIds.length) throw new ToolError("Link pieces to products with photos first.");
+      const result = await ctx.call("POST", `/api/looks/${encodeURIComponent(look.id)}/images`, { productIds });
+      return { generated: result.generated, generatedImages: result.look.data.generatedImages.slice(0, result.generated), lookVersion: result.look.version };
+    },
+  },
+  {
+    name: "remove_look_images",
+    title: "Remove generated look images",
+    description: "Remove generated images from a look; their files are deleted unless a post still uses them.",
+    inputSchema: S.obj({ lookId: S.str("Look ID"), imageIds: S.arr({ type: "string" }, "Generated image IDs to remove") }, ["lookId", "imageIds"]),
+    annotations: DELETE,
+    async run(args, ctx) {
+      const look = find((await state(ctx)).looks, need(args, "lookId"), "Look");
+      const drop = new Set<string>(Array.isArray(args.imageIds) ? args.imageIds : []);
+      if (!drop.size) throw new ToolError('"imageIds" must list at least one image.');
+      const generatedImages = (look.data.generatedImages ?? []).filter((g: any) => !drop.has(g.imageId));
+      return update(ctx, "look", look.id, { generatedImages });
+    },
+  },
+  {
+    name: "generate_captions",
+    title: "Generate captions (Gemini)",
+    description:
+      "Have Gemini write captions for chosen platforms from a look and/or products, checked with the save_drafts rules (one retry). Nothing is saved: review, then save with save_drafts or create_post. Remaining check failures are returned in issues. Counts against the daily generation limit; only on the user's request. Prefer writing captions yourself with get_writing_brief.",
+    inputSchema: S.obj(
+      {
+        lookId: S.str("Look ID (its linked products are used when productIds is omitted)"),
+        productIds: S.arr({ type: "string" }, "Product IDs whose affiliate links may appear (1-10)"),
+        platforms: S.arr(S.str("Platform", { enum: [...platforms] }), "Platforms to write for; default all"),
+        title: S.str("Internal title"),
+        aesthetic: S.str("Style", { enum: aestheticKeys }),
+        series: S.str("Content series", { enum: seriesKeys }),
+        guidance: S.str("Direction for Gemini (max 1000 characters)"),
+      },
+    ),
+    annotations: { ...READ, openWorldHint: true },
+    async run(args, ctx) {
+      let productIds: string[] = Array.isArray(args.productIds) ? args.productIds : [];
+      if (!productIds.length && args.lookId) {
+        const look = find((await state(ctx)).looks, String(args.lookId), "Look");
+        productIds = [...new Set<string>(look.data.pieces.map((p: any) => p.productId).filter(Boolean))].slice(0, 10);
+      }
+      return ctx.call("POST", "/api/captions", {
+        lookId: String(args.lookId ?? ""),
+        productIds,
+        platforms: Array.isArray(args.platforms) && args.platforms.length ? args.platforms : [...platforms],
+        title: String(args.title ?? ""),
+        aesthetic: args.aesthetic ?? null,
+        series: args.series ?? null,
+        guidance: String(args.guidance ?? ""),
+      });
+    },
+  },
+  {
+    name: "schedule_posts",
+    title: "Schedule or approve several posts",
+    description:
+      "Change up to 50 posts in one call: scheduledAtJakarta (or null to unschedule) and/or status draft/approved. Approving should reflect the user's decision. Each post keeps the single-update rules; failures are reported per post and the rest are saved. Use update_post to mark a post published.",
+    inputSchema: S.obj(
+      {
+        items: {
+          type: "array",
+          minItems: 1,
+          maxItems: 50,
+          description: "Posts to change",
+          items: S.obj(
+            {
+              postId: S.str("Post ID"),
+              scheduledAtJakarta: { type: ["string", "null"], description: 'WIB "YYYY-MM-DDTHH:mm"; null to unschedule; omit to keep' },
+              status: S.str("New status", { enum: ["draft", "approved"] }),
+            },
+            ["postId"],
+          ),
+        },
+      },
+      ["items"],
+    ),
+    annotations: WRITE,
+    async run(args, ctx) {
+      if (!Array.isArray(args.items) || !args.items.length) throw new ToolError('"items" must list at least one post.');
+      if (args.items.length > 50) throw new ToolError("Change at most 50 posts at a time.");
+      const saved: any[] = [], failed: any[] = [];
+      for (const item of args.items) {
+        try {
+          const changes = postChanges(pick(item, ["scheduledAtJakarta", "status"]));
+          const post = await update(ctx, "post", String(item.postId ?? ""), changes);
+          saved.push(postSummary(post));
+        } catch (e) {
+          failed.push({ postId: item.postId, reason: (e as Error).message });
+        }
+      }
+      return { saved, failed };
     },
   },
   {

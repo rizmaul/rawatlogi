@@ -7,7 +7,7 @@ description: Work in Copy Their Style, a fashion affiliate studio, through its M
 
 # Copy Their Style over MCP
 
-Copy Their Style has no AI of its own: it stores and validates; **you do all the thinking**. You read briefs from the server, write the styling breakdown or the posts yourself, and save them back. The server rejects anything that breaks its rules, so read its error messages and fix the input; do not work around them.
+Copy Their Style stores and validates; **you do the thinking**. Its only AI is the Gemini the dashboard uses (`generate_look_images`, `generate_product_mockup`, `generate_captions`), which shares a daily limit: call those only when the user asks. You read briefs from the server, write the styling breakdown or the posts yourself, and save them back. The server rejects anything that breaks its rules, so read its error messages and fix the input; do not work around them.
 
 If the `copytheirstyle` tools are not available, the server is not connected. Point the user to [references/connect.md](references/connect.md) and stop. Never ask the user to paste the token into the chat.
 
