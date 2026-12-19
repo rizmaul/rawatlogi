@@ -38,7 +38,7 @@ export function CaptionEditor({
       {heading && (
         <div className="cts-row-inline between cts-caption-head">
           <h3 className="cts-row-inline">
-            <PlatformBadge platform={platform} />
+            <PlatformBadge platform={platform} /> {single ? "Caption" : "Thread"}
           </h3>
           <button type="button" className="cts-btn text" onClick={() => copy(value.segments.join("\n\n"))}>
             <Copy size={13} /> Copy {label} text

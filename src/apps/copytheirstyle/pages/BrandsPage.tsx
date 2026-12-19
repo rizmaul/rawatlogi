@@ -3,17 +3,16 @@ import { useMemo, useState } from "react";
 import { brandOrigins, marketplaces, priceTiers, type Brand, type RecordItem } from "../../../../shared/copytheirstyle/model";
 import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
-import { Empty, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
+import { Empty, Link, Tag, Thumb } from "../components/ui";
 import { matchesQuery, PagedList, Pagination, SearchInput, usePaged } from "../components/Pager";
 
-/** Products, looks and posts that a brand reaches through its products. */
+/** Products and looks that a brand reaches through its products. */
 function brandUsage(ws: Workspace, brandId: string) {
   const products = ws.state.products.filter((p) => p.data.brandId === brandId);
   const ids = new Set(products.map((p) => p.id));
   const looks = ws.state.looks.filter((l) => l.data.pieces.some((x) => ids.has(x.productId)));
-  const posts = ws.state.posts.filter((p) => p.data.productIds.some((id) => ids.has(id)));
   const prices = products.map((p) => p.data.price).filter((v): v is number => v !== null);
-  return { products, looks, posts, minPrice: prices.length ? Math.min(...prices) : null, maxPrice: prices.length ? Math.max(...prices) : null };
+  return { products, looks, minPrice: prices.length ? Math.min(...prices) : null, maxPrice: prices.length ? Math.max(...prices) : null };
 }
 const priceRange = (min: number | null, max: number | null) =>
   min === null ? "–" : min === max ? rupiah(min) : `${rupiah(min)} – ${rupiah(max)}`;
@@ -61,7 +60,7 @@ export function BrandsPage({ ws }: { ws: Workspace }) {
         <div>
           <p className="cts-eyebrow">Catalogue</p>
           <h1>Brands</h1>
-          <p className="cts-muted">Every product links to one brand. Open a brand to see its products, looks and posts.</p>
+          <p className="cts-muted">Every product links to one brand. Open a brand to see its products and looks.</p>
         </div>
         <button className="cts-btn primary" onClick={() => ws.setBrandModal({})}>
           <Plus size={16} /> Add brand
@@ -88,12 +87,11 @@ export function BrandsPage({ ws }: { ws: Workspace }) {
                   <th scope="col">Price tier</th>
                   <th scope="col" className="num">Products</th>
                   <th scope="col" className="num cts-hide-sm">Looks</th>
-                  <th scope="col" className="num cts-hide-sm">Posts</th>
                   <th scope="col" className="cts-hide-sm">Price range</th>
                 </tr>
               </thead>
               <tbody>
-                {paged.items.map(({ brand: b, products, looks, posts, minPrice, maxPrice }) => (
+                {paged.items.map(({ brand: b, products, looks, minPrice, maxPrice }) => (
                   <tr key={b.id} onClick={() => ws.go({ page: "brand", id: b.id })}>
                     <th scope="row">
                       <span className="cts-row-inline">
@@ -107,7 +105,6 @@ export function BrandsPage({ ws }: { ws: Workspace }) {
                     <td>{b.data.priceTier ? <Tag tone="sage">{priceTiers[b.data.priceTier]}</Tag> : <span className="cts-muted">–</span>}</td>
                     <td className="num">{products.length}</td>
                     <td className="num cts-hide-sm">{looks.length}</td>
-                    <td className="num cts-hide-sm">{posts.length}</td>
                     <td className="cts-hide-sm">{priceRange(minPrice, maxPrice)}</td>
                   </tr>
                 ))}
@@ -162,7 +159,7 @@ export function BrandPage({ ws, id }: { ws: Workspace; id: string }) {
       </section>
     );
   const d = b.data;
-  const { products, looks, posts, minPrice, maxPrice } = brandUsage(ws, id);
+  const { products, looks, minPrice, maxPrice } = brandUsage(ws, id);
   const facts: [string, string][] = [
     ["Origin", d.origin ? brandOrigins[d.origin] : ""],
     ["Price tier", d.priceTier ? priceTiers[d.priceTier] : ""],
@@ -179,8 +176,7 @@ export function BrandPage({ ws, id }: { ws: Workspace; id: string }) {
             <p className="cts-eyebrow">Brand</p>
             <h1>{d.name}</h1>
             <p className="cts-muted">
-              {products.length} product{products.length === 1 ? "" : "s"} · {looks.length} look{looks.length === 1 ? "" : "s"} · {posts.length} post
-              {posts.length === 1 ? "" : "s"}
+              {products.length} product{products.length === 1 ? "" : "s"} · {looks.length} look{looks.length === 1 ? "" : "s"}
             </p>
           </div>
         </div>
@@ -236,22 +232,6 @@ export function BrandPage({ ws, id }: { ws: Workspace; id: string }) {
                     .map((x) => x.piece)
                     .join(", ")}
                 </span>
-              </li>
-            )}
-          />
-          <h2 className="cts-gap">Posts</h2>
-          <PagedList
-            items={posts}
-            label="posts"
-            searchText={(x) => [x.data.title, x.data.platform, x.data.status, ...x.data.segments]}
-            empty={<p className="cts-muted">No posts yet.</p>}
-            render={(x) => (
-              <li key={x.id} className="cts-row-inline">
-                <PlatformBadge platform={x.data.platform} />
-                <Link to={{ page: "post", id: x.id }} go={ws.go}>
-                  {x.data.title}
-                </Link>
-                <StatusTag status={x.data.status} />
               </li>
             )}
           />

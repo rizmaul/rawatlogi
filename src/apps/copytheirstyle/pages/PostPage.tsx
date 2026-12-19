@@ -244,66 +244,69 @@ export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, {
       {readOnly && <div className="cts-banner">Published posts are read-only. Create a new post for a revision.</div>}
       <fieldset disabled={readOnly} className="cts-fieldset">
         <div className="cts-split wide-left">
-          <section className="cts-card">
-            {isNew && (
-              <fieldset className="cts-platform-picks">
-                <legend className="cts-label">Platforms</legend>
-                <p className="cts-muted cts-small">Tick every platform to post on. Each gets its own caption and is saved as its own post.</p>
-                <div className="cts-chips">
-                  {platforms.map((p) => (
-                    <label key={p} className={"cts-chip cts-check-chip" + (chosen.includes(p) ? " on" : "")}>
-                      <input type="checkbox" checked={chosen.includes(p)} onChange={() => toggle(p)} />
-                      {platformLabels[p]}
-                    </label>
-                  ))}
+          <div className="cts-col">
+            <section className="cts-card">
+              {isNew && (
+                <fieldset className="cts-platform-picks">
+                  <legend className="cts-label">Platforms</legend>
+                  <p className="cts-muted cts-small">Tick every platform to post on. Each gets its own caption and is saved as its own post.</p>
+                  <div className="cts-chips">
+                    {platforms.map((p) => (
+                      <label key={p} className={"cts-chip cts-check-chip" + (chosen.includes(p) ? " on" : "")}>
+                        <input type="checkbox" checked={chosen.includes(p)} onChange={() => toggle(p)} />
+                        {platformLabels[p]}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <Field label="Internal title">
+                <input required value={data.title} onChange={(e) => set("title", e.target.value)} />
+              </Field>
+              {!readOnly && ordered.length > 0 && (
+                <div className="cts-write-captions">
+                  <Field label="Direction for Gemini · optional" hint="For example: focus on the blazer, mention it works for kondangan.">
+                    <input maxLength={1000} value={guidance} onChange={(e) => setGuidance(e.target.value)} />
+                  </Field>
+                  <button
+                    type="button"
+                    className="cts-btn secondary"
+                    disabled={writing || !data.productIds.length}
+                    title={data.productIds.length ? undefined : "Link products first: create the post from a look"}
+                    onClick={writeCaptions}
+                  >
+                    <Sparkles size={15} /> {writing ? "Writing captions…" : ordered.length > 1 ? `Create captions (${ordered.length})` : "Create captions"}
+                  </button>
+                  {!data.productIds.length && <p className="cts-muted cts-small">Captions need linked products. Create the post from a look.</p>}
                 </div>
-              </fieldset>
-            )}
-            <Field label="Internal title">
-              <input required value={data.title} onChange={(e) => set("title", e.target.value)} />
-            </Field>
-            {!readOnly && ordered.length > 0 && (
-              <div className="cts-write-captions">
-                <Field label="Direction for Gemini · optional" hint="For example: focus on the blazer, mention it works for kondangan.">
-                  <input maxLength={1000} value={guidance} onChange={(e) => setGuidance(e.target.value)} />
-                </Field>
-                <button
-                  type="button"
-                  className="cts-btn secondary"
-                  disabled={writing || !data.productIds.length}
-                  title={data.productIds.length ? undefined : "Link products first: create the post from a look"}
-                  onClick={writeCaptions}
-                >
-                  <Sparkles size={15} /> {writing ? "Writing captions…" : ordered.length > 1 ? `Create captions (${ordered.length})` : "Create captions"}
-                </button>
-                {!data.productIds.length && <p className="cts-muted cts-small">Captions need linked products. Create the post from a look.</p>}
-              </div>
-            )}
-            {issues.length > 0 && (
-              <div className="cts-banner" role="status">
-                <strong>Check these before saving:</strong>
-                <ul>
-                  {issues.map((i) => (
-                    <li key={i}>{i}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
+              )}
+              {issues.length > 0 && (
+                <div className="cts-banner" role="status">
+                  <strong>Check these before saving:</strong>
+                  <ul>
+                    {issues.map((i) => (
+                      <li key={i}>{i}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {isNew && !ordered.length && <p className="cts-muted">Tick a platform above to write its caption.</p>}
+            </section>
             {ordered.map((p) => (
-              <CaptionEditor
-                key={p}
-                platform={p}
-                value={captions[p]}
-                onChange={(next) => setCaption(p, next)}
-                links={links}
-                hashtags={hashtags}
-                copy={copy}
-                onBusy={onBusy}
-                heading={isNew}
-              />
+              <section key={p} className={"cts-card cts-caption-card" + (isNew ? " is-" + p : "")} aria-label={`${platformLabels[p]} caption`}>
+                <CaptionEditor
+                  platform={p}
+                  value={captions[p]}
+                  onChange={(next) => setCaption(p, next)}
+                  links={links}
+                  hashtags={hashtags}
+                  copy={copy}
+                  onBusy={onBusy}
+                  heading={isNew}
+                />
+              </section>
             ))}
-            {isNew && !ordered.length && <p className="cts-muted">Tick a platform above to write its caption.</p>}
-          </section>
+          </div>
           <section className="cts-card">
             <PostImages
               images={data.images}

@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { categories, marketplaces, type Product, type RecordItem } from "../../../../shared/copytheirstyle/model";
 import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
-import { AskLLM, Empty, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
+import { AskLLM, Empty, Link, Tag, Thumb } from "../components/ui";
 import { ProductCardPanel } from "../components/ProductCards";
 import { ProductPhotos } from "../components/ProductPhotos";
 import { matchesQuery, PagedList, Pagination, SearchInput, usePaged } from "../components/Pager";
@@ -113,7 +113,6 @@ export function ProductPage({ ws, id }: { ws: Workspace; id: string }) {
   const d = p.data;
   const brand = ws.brand(d.brandId);
   const looks = ws.state.looks.filter((l) => l.data.pieces.some((x) => x.productId === id));
-  const posts = ws.state.posts.filter((x) => x.data.productIds.includes(id));
   const facts: [string, string][] = [
     ["Marketplace", marketplaces[d.marketplace]],
     ["Category", d.category],
@@ -216,22 +215,6 @@ export function ProductPage({ ws, id }: { ws: Workspace; id: string }) {
                   {l.data.title}
                 </Link>{" "}
                 <span className="cts-muted">· {l.data.pieces.find((x) => x.productId === id)?.piece}</span>
-              </li>
-            )}
-          />
-          <h2 className="cts-gap">Posts</h2>
-          <PagedList
-            items={posts}
-            label="posts"
-            searchText={(x) => [x.data.title, x.data.platform, x.data.status, ...x.data.segments]}
-            empty={<p className="cts-muted">No posts yet.</p>}
-            render={(x) => (
-              <li key={x.id} className="cts-row-inline">
-                <PlatformBadge platform={x.data.platform} />
-                <Link to={{ page: "post", id: x.id }} go={ws.go}>
-                  {x.data.title}
-                </Link>
-                <StatusTag status={x.data.status} />
               </li>
             )}
           />

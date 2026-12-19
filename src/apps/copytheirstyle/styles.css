@@ -1380,14 +1380,38 @@ body {
   border: 1px dashed var(--cts-line);
   border-radius: 12px;
 }
-.cts-caption + .cts-caption {
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid var(--cts-line);
+/* Left column of the post page: the post card, then one card per platform caption. */
+.cts-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.cts-col > .cts-card {
+  margin-bottom: 0;
+}
+/* Each platform's card carries the platform colour as a top band. */
+.cts-caption-card {
+  --cts-platform-colour: var(--cts-ink);
+  border-top: 5px solid var(--cts-platform-colour);
+}
+.cts-caption-card.is-threads {
+  --cts-platform-colour: #3f3f46;
+}
+.cts-caption-card.is-facebook {
+  --cts-platform-colour: #1d4ed8;
+}
+.cts-caption-card.is-pinterest {
+  --cts-platform-colour: #be123c;
+}
+.cts-caption-card.is-tiktok {
+  --cts-platform-colour: #0f766e;
 }
 .cts-caption-head {
-  margin-bottom: 8px;
+  margin: -4px 0 4px;
 }
 .cts-caption-head h3 {
   margin: 0;
+  gap: 10px;
+  font-size: 17px;
 }
