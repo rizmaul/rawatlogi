@@ -73,6 +73,7 @@
   dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
   dt { color: var(--muted); }
   dd { margin: 0; }
+  .desc { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-line; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
   .btn { border: 1px solid var(--line); background: var(--chip); border-radius: 8px; padding: 8px 12px;
          cursor: pointer; text-decoration: none; color: var(--ink); font-size: 14px; }
@@ -90,7 +91,9 @@
   <div class="top">
     <h1>Product catalogue</h1>
     <input type="search" id="q" placeholder="Search name, colour, category…" aria-label="Search">
-    <select id="category" aria-label="Category"><option value="">All categories</option></select>
+    <select id="type" aria-label="Clothing type"><option value="">All types</option></select>
+    <select id="gender" aria-label="Gender"><option value="">Women &amp; men</option></select>
+    <select id="category" aria-label="Store category"><option value="">All store categories</option></select>
     <input type="number" id="min" placeholder="Min Rp" min="0" step="10000" aria-label="Minimum price">
     <input type="number" id="max" placeholder="Max Rp" min="0" step="10000" aria-label="Maximum price">
     <label class="toggle"><input type="checkbox" id="sale"> On sale</label>
@@ -122,6 +125,7 @@
       <div class="brand" id="dlg-brand"></div>
       <h2 id="dlg-title"></h2>
       <div class="price" id="dlg-price"></div>
+      <p class="desc" id="dlg-desc"></p>
       <dl id="dlg-meta"></dl>
       <div class="actions">
         <a class="btn primary" id="dlg-link" target="_blank" rel="noopener noreferrer">Open in store ↗</a>
@@ -170,16 +174,20 @@ function priceNode(p) {
 function filtered() {
   const q = $('q').value.trim().toLowerCase();
   const cat = $('category').value;
+  const type = $('type').value;
+  const gender = $('gender').value;
   const min = Number($('min').value) || 0;
   const max = Number($('max').value) || Infinity;
   const sale = $('sale').checked;
   const list = state.all.filter((p) => {
     if (state.brands.size && !state.brands.has(p.brand)) return false;
     if (cat && p.category !== cat) return false;
+    if (type && p.type !== type) return false;
+    if (gender && p.gender !== gender && p.gender != null) return false;
     if (sale && !p.originalPrice) return false;
     if ((min || max !== Infinity) && (!p.price || p.price < min || p.price > max)) return false;
     if (q) {
-      const hay = [p.name, p.brand, p.category, ...(p.colors || []), ...(p.tags || [])].join(' ').toLowerCase();
+      const hay = [p.name, p.brand, p.category, p.typeLabel, ...(p.colors || []), ...(p.tags || [])].join(' ').toLowerCase();
       if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
     }
     return true;
@@ -242,11 +250,20 @@ function renderFilters() {
     };
     return chip;
   }));
-  const sel = $('category');
+  fillSelect('category', 'All store categories', [...new Set(state.all.map((p) => p.category).filter(Boolean))].sort().map((c) => [c, c]));
+  // types in the order they first appear (the scraper writes tops, then bottoms, then shoes), with counts
+  const types = new Map();
+  for (const p of state.all) if (p.type) types.set(p.type, { label: p.typeLabel || p.type, n: (types.get(p.type)?.n || 0) + 1 });
+  fillSelect('type', 'All types', [...types].map(([k, v]) => [k, `${v.label} (${v.n})`]));
+  const genders = [...new Set(state.all.map((p) => p.gender).filter(Boolean))].sort().reverse();
+  fillSelect('gender', 'Women & men', genders.map((g) => [g, g[0].toUpperCase() + g.slice(1) + ' (+ unisex)']));
+}
+
+function fillSelect(id, allLabel, options) {
+  const sel = $(id);
   const keep = sel.value;
-  const cats = [...new Set(state.all.map((p) => p.category).filter(Boolean))].sort();
-  sel.replaceChildren(el('option', { value: '', text: 'All categories' }), ...cats.map((c) => el('option', { value: c, text: c })));
-  sel.value = cats.includes(keep) ? keep : '';
+  sel.replaceChildren(el('option', { value: '', text: allLabel }), ...options.map(([v, t]) => el('option', { value: v, text: t })));
+  sel.value = options.some(([v]) => v === keep) ? keep : '';
 }
 
 function showImage(i) {
@@ -262,9 +279,11 @@ function openDetail(p) {
   const imgs = images(p);
   $('dlg-brand').textContent = p.brand;
   $('dlg-title').textContent = p.name;
+  $('dlg-desc').textContent = p.description || 'No description from the store (scraped before descriptions were kept, or the store gives none).';
   $('dlg-price').replaceWith(Object.assign(priceNode(p), { id: 'dlg-price' }));
   const rows = [
-    ['Category', p.category], ['Colours', (p.colors || []).join(', ')], ['Tags', (p.tags || []).slice(0, 8).join(', ')],
+    ['Type', p.typeLabel], ['For', p.gender], ['Store category', p.category], ['Colours', (p.colors || []).join(', ')],
+    ['Fit', p.fit], ['Material', p.material], ['Sizes', (p.sizes || []).join(', ')], ['Care', p.care], ['Store family', p.family], ['Tags', (p.tags || []).slice(0, 8).join(', ')],
     ['Images', String(imgs.length)], ['Scraped', p.scrapedAt ? new Date(p.scrapedAt).toLocaleString('id-ID') : null],
   ].filter(([, v]) => v);
   $('dlg-meta').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
@@ -308,7 +327,7 @@ $('dlg').addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') showImage((state.imgIndex - 1 + n) % n);
 });
 $('more').onclick = () => { state.shown += PAGE_SIZE; render(); };
-for (const id of ['q', 'category', 'min', 'max', 'sale', 'sort']) {
+for (const id of ['q', 'type', 'gender', 'category', 'min', 'max', 'sale', 'sort']) {
   $(id).addEventListener('input', () => { state.shown = PAGE_SIZE; render(); });
 }
 

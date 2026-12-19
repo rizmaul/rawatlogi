@@ -53,17 +53,49 @@ Generasi tidak lagi memakai Codex CLI atau login ChatGPT. Konfigurasi Codex glob
 `npm run scrape` mengambil nama, harga, warna, link, dan URL gambar produk dari situs Indonesia Zara, Pull&Bear, Bershka, Stradivarius, Massimo Dutti, Erigo, Cottonink, This Is April, Buttonscarves, dan Thenblank. Hasilnya ditulis ke `data/catalog/<brand>.json` dan `data/catalog/all.json` (folder `data/` tidak masuk git).
 
 ```powershell
-npm run scrape -- zara erigo --limit 50 --images
+npm run scrape -- zara erigo --per-type 5 --images
 ```
 
-- `--limit N`: maksimal produk per brand (default 100).
+Produk diambil merata per jenis pakaian (t-shirt, kemeja, atasan, knitwear, jaket, jeans, celana, rok, dress, sepatu, tas, aksesori, dan lainnya) dan per gender untuk toko yang punya menu wanita dan pria. Menu tiap toko dicocokkan ke jenis pakaian berdasarkan nama; halaman sale hanya dipakai untuk jenis yang tidak ada di menu utama. Di akhir, scraper menampilkan jenis yang ada dan yang tidak ada per brand, dan menyimpannya di `data/catalog/coverage.json`.
+
+- `--per-type N`: jumlah produk per jenis pakaian per gender (default 10).
+- `--limit N`: batas total per brand (default tanpa batas).
 - `--images`: unduh gambar ke `data/catalog/images/<brand>/` (`--images-per-product N`, default 1).
-- `--category id`: ambil kategori tertentu saja (Zara dan brand Inditex).
 - `--delay ms`: jeda antar-request (default 1500).
+- `--no-details`: lewati halaman produk Zara (satu request per produk) yang berisi deskripsinya.
 
-Untuk melihat hasilnya, jalankan `npm run catalog` lalu buka http://127.0.0.1:5180. Halaman ini membaca semua file `data/catalog/<brand>.json` (tombol Refresh memuat ulang tanpa restart), dengan pencarian, filter brand/kategori/harga/diskon, urutan, galeri foto, link ke toko, dan tombol salin caption.
+Setiap produk juga menyimpan apa yang ditulis toko tentangnya: `description`, `material`, `care`, `sizes`, `family` (kelompok produk versi toko), dan `fit` jika toko menyebutnya (oversized, slim, wide-leg, dan sebagainya). Yang tidak ada dibiarkan kosong, tidak ditebak.
 
-Scraper mematuhi `robots.txt`, memberi jeda antar-request, dan berhenti jika situs menolak akses (403). Uniqlo tidak disertakan karena menolak request non-browser. Foto produk adalah milik brand: gunakan sebagai referensi, bukan untuk di-repost apa adanya.
+### Tag gaya (AI)
+
+`npm run catalog:tag` memberi setiap produk tag gaya tetap: `role`, `colorFamily`, `primaryColor`, `pattern`, `formality` (1–5), `aesthetics` (dari daftar aesthetic Copy Their Style), `silhouette`, `season`, `occasions`, `feel` (satu kalimat), dan `confidence`. Tag dibaca oleh Gemini (gemini-3.5-flash-lite) dari foto pertama produk ditambah teks toko. Ini output AI, bukan fakta brand: disimpan terpisah di `data/catalog/tags.json` dengan model, versi prompt, dan tanggal. Fit dari toko selalu menang atas tebakan model, dan produk yang perannya tidak cocok dengan jenis pakaian dari scraper, atau yang confidence-nya rendah, diberi `flags` untuk dicek.
+
+```powershell
+npm run catalog:tag -- --dry-run
+```
+
+`--dry-run` hanya menghitung produk yang akan di-tag, tanpa memanggil API; `--limit N`, `--concurrency N` (default 2), `--model id`, dan `--force` (tag ulang) juga tersedia. Menjalankan ulang hanya men-tag produk baru atau yang fotonya berubah. Kunci: `GEMINI_API_KEY` dari environment, atau dari `.dev.vars` (kunci yang sama dengan Copy Their Style); kunci tidak pernah dicetak.
+
+Di Copy Their Style, tag ini disimpan di field `styleTags` setiap produk (bukan di catatan). Halaman Products punya filter role, aesthetic, occasion, warna, season, formality, dan "Tags to check"; halaman produk menampilkan bagian Style tags. Lewat MCP, `list_products` menerima filter yang sama, sehingga AI bisa mencari potongan untuk outfit. Tag yang diubah tangan (`source: "user"`) tidak ditimpa saat impor ulang. Mengubah tag tidak mengembalikan post yang sudah di-approve ke draft.
+
+Untuk melihat hasilnya, jalankan `npm run catalog` lalu buka http://127.0.0.1:5180. Halaman ini membaca semua file `data/catalog/<brand>.json` (tombol Refresh memuat ulang tanpa restart), dengan pencarian, filter brand/jenis pakaian/gender/kategori toko/harga/diskon, urutan, galeri foto, link ke toko, dan tombol salin caption.
+
+Scraper mematuhi `robots.txt`, memberi jeda antar-request, dan berhenti jika situs menolak akses (403). Uniqlo tidak disertakan karena menolak request non-browser. Foto produk adalah milik brand: gunakan sebagai referensi, bukan untuk di-repost apa adanya. Satu item dengan beberapa warna digabung menjadi satu produk.
+
+### Masuk ke Copy Their Style
+
+`npm run catalog:import` memasukkan hasil scrape ke Copy Their Style lewat endpoint MCP-nya (validasi yang sama dengan input manual). `npm run catalog:sync` menjalankan scrape lalu import sekaligus. Keduanya memakai server lokal (`npm run dev`) kecuali diberi `--target prod`.
+
+```powershell
+npm run catalog:sync -- zara erigo --per-type 5 --photos 2
+```
+
+- Brand dicocokkan berdasarkan nama dan dibuat jika belum ada (asal lokal/internasional dan website diisi).
+- Produk dicocokkan berdasarkan link halaman toko (`listingUrl`). Import ulang memperbarui nama, harga, warna, kategori, dan catatan, tanpa membuat duplikat, dan tidak menghapus catatanmu sendiri.
+- Jenis pakaian dipetakan ke kategori Copy Their Style (Tops, Bottoms, Dresses, Outerwear, Shoes, Bags, Accessories, Other). Gender, kategori toko, dan harga sebelum diskon masuk ke catatan.
+- Copy Their Style mewajibkan affiliate link. Selama belum ada, link halaman toko dipakai sebagai `affiliateUrl` dan catatan produk menyebutkannya: ganti dengan affiliate link sebelum memakai produk di posting berbayar. Produk masuk sebagai belum dikonfirmasi ("To Check").
+- `--photos N`: jumlah foto per produk baru (default 1, foto pertama jadi thumbnail). `--dry-run`: tampilkan rencana tanpa mengubah apa pun.
+- Token dibaca dari `.dev.vars` (`MCP_TOKEN`, atau `PROD_MCP_TOKEN` untuk `--target prod`) dan tidak pernah dicetak.
 
 ## Verifikasi dan batasan
 

@@ -4,6 +4,7 @@ import { aestheticKeys, matchLevelKeys, seriesKeys, type Aesthetic, type MatchLe
 // Generic helpers (record envelope, WIB dates, URL check) are shared with Rawatlogi; the data model is not.
 export { httpUrl, jakartaInput, fromJakarta, jakartaDay, type RecordItem } from "../model.ts";
 import { httpUrl } from "../model.ts";
+import { styleTagsSchema } from "./styleTags.ts";
 
 const aestheticEnum = z.enum(aestheticKeys as [Aesthetic, ...Aesthetic[]]);
 const seriesEnum = z.enum(seriesKeys as [Series, ...Series[]]);
@@ -105,6 +106,8 @@ export const productSchema = z.object({
   images: z.array(productImageSchema).max(MAX_PRODUCT_IMAGES).default([]),
   /** Full product description from the listing or brand: read by the LLM over MCP, not printed on cards. */
   description: text.max(6000).default(""),
+  /** Style tags for filtering and outfit building; usually AI output read from the photo. Null = not tagged. */
+  styleTags: styleTagsSchema.nullable().default(null),
 });
 
 /**
@@ -216,6 +219,9 @@ export type Piece = z.infer<typeof pieceSchema>;
 export type Look = z.infer<typeof lookSchema>;
 export type Post = z.infer<typeof postSchema>;
 
+// A URL runs to the next space, minus punctuation that ends the sentence around it
+// ("…/f1, Celana …/f2." gives …/f1 and …/f2).
+const URL_PATTERN = /https?:\/\/[^\s]*[^\s.,!?;:)\]}"'’”]/g;
 const LIMITS: Record<Platform, number> = { x: 280, threads: 500, facebook: 2000, pinterest: 500, tiktok: 2200 };
 export function limitFor(platform: Platform) {
   return LIMITS[platform];
@@ -223,7 +229,7 @@ export function limitFor(platform: Platform) {
 // X: URLs count 23, characters above U+10FF count 2 (conservative). Others: Unicode code points.
 export function weightedLength(value: string, platform: Platform) {
   if (platform !== "x") return Array.from(value).length;
-  return Array.from(value.replace(/https?:\/\/[^\s]+/g, "a".repeat(23))).reduce(
+  return Array.from(value.replace(URL_PATTERN, "a".repeat(23))).reduce(
     (sum, c) => sum + (c.codePointAt(0)! > 0x10ff ? 2 : 1),
     0,
   );
@@ -231,7 +237,7 @@ export function weightedLength(value: string, platform: Platform) {
 export function hasDisclosure(value: string) {
   return /\b(afiliasi|affiliate)\b/i.test(value);
 }
-export const urlsIn = (value: string) => value.match(/https?:\/\/[^\s]+/g) ?? [];
+export const urlsIn = (value: string) => value.match(URL_PATTERN) ?? [];
 
 export const draftResultSchema = z
   .object({

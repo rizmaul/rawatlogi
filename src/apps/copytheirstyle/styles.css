@@ -667,6 +667,10 @@ body {
   border-radius: 10px;
   background: #fff;
 }
+/* Toolbar filters size to their content instead of the form fields' full width. */
+.cts-app .cts-toolbar select {
+  width: auto;
+}
 .cts-search input:not([type="checkbox"]) {
   border: 0 !important;
   padding: 9px 0 !important;
@@ -1024,7 +1028,10 @@ body {
     right: 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    /* One row whatever the number of tabs. */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 2px;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     background: #fff;
     border-top: 1px solid var(--cts-line);
@@ -1032,9 +1039,13 @@ body {
   .cts-tab {
     flex-direction: column;
     gap: 2px;
-    padding: 5px 2px;
-    font-size: 10.5px;
+    padding: 5px 0;
+    font-size: 10px;
     border-radius: 10px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .cts-tab.active {
     color: var(--cts-clay) !important;
@@ -1064,6 +1075,14 @@ body {
   .cts-search {
     min-width: 0;
     max-width: none;
+    flex: 1 1 100%;
+  }
+  .cts-app .cts-toolbar select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .cts-toolbar .cts-spacer {
+    display: none;
   }
   .cts-calendar {
     grid-template-columns: 1fr;
@@ -1085,6 +1104,12 @@ body {
   }
   .cts-row {
     flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  /* Title takes the rest of the first line; date, tags and status wrap below it. */
+  .cts-row > .cts-grow {
+    flex: 1 1 0;
+    min-width: 55%;
   }
 }
 
@@ -1414,4 +1439,71 @@ body {
   margin: 0;
   gap: 10px;
   font-size: 17px;
+}
+/* Delete controls: Select mode on lists, and the red delete buttons. */
+.cts-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.cts-btn.danger-fill {
+  background: var(--cts-danger);
+  border-color: var(--cts-danger);
+  color: #fff !important;
+}
+.cts-btn.secondary.danger:not(:disabled):hover {
+  border-color: var(--cts-danger);
+}
+.cts-selection-bar {
+  position: sticky;
+  top: 72px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--cts-danger);
+  border-radius: var(--cts-radius);
+  background: #fff5f3;
+}
+.cts-select-row,
+.cts-select-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+}
+.cts-select-row > .cts-row,
+.cts-select-tile > .cts-tile {
+  flex: 1;
+}
+.cts-select-tile > .cts-select-box {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+}
+.cts-select-box {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--cts-danger);
+  cursor: pointer;
+}
+.cts-select-row.on > .cts-row,
+.cts-select-tile.on > .cts-tile,
+.cts-table tr.on {
+  border-color: var(--cts-danger);
+  background: #fff5f3;
+}
+.cts-select-col {
+  width: 36px;
 }

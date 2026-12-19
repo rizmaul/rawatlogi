@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { json, setup, STYLE_TOKEN } from "./site";
 import { writingContractIssues } from "../shared/copytheirstyle/writing";
-import { weightedLength } from "../shared/copytheirstyle/model";
+import { urlsIn, weightedLength } from "../shared/copytheirstyle/model";
 
 const A = "https://s.shopee.co.id/a1";
 const B = "https://vt.tokopedia.com/b2";
@@ -574,5 +574,70 @@ test("captions: Gemini writes only the ticked platforms, a failed check gets one
   } finally {
     globalThis.fetch = realFetch;
     await s.mf.dispose();
+  }
+});
+
+test("links followed by punctuation are read without it", () => {
+  assert.deepEqual(urlsIn(`Blazer ${A}, Celana ${B}. Cek (${A})! "${B}"`), [A, B, A, B]);
+  assert.equal(weightedLength(`${A},`, "x"), 24);
+  assert.deepEqual(writingContractIssues(draft({ x: [`Item: ${A}, ${B}. Link afiliasi ya!`] }) as any, [A, B]), []);
+});
+
+test("bulk delete: dependencies in one batch, refusals reported, the rest deleted; MCP delete_records", async () => {
+  const { mf, send, call, tool, a, b, look } = await seed();
+  try {
+    const brand = await json(send(base + "/brands", { name: "Brand Hapus" }));
+    const branded = await json(send(base + "/records/product", { name: "Kemeja", category: "Tops", affiliateUrl: "https://s.shopee.co.id/k", brandId: brand.id }));
+    const post = async (status = "draft", extra = {}) =>
+      (await json(send(base + "/records/post", { title: "P", platform: "x", segments: ["Teks"], lookId: look.id, productIds: [a], status, ...extra }))).id as string;
+    const draft = await post();
+    const state = async () => (await json(call(base + "/state"))) as any;
+
+    // The look, its draft post and product a together: the post goes first, then the look, so the
+    // product is no longer in use when its turn comes. The brand still has a product, so it stays.
+    const res = await json(
+      send(base + "/delete", {
+        items: [
+          { kind: "look", id: look.id },
+          { kind: "post", id: draft },
+          { kind: "brand", id: brand.id },
+          { kind: "product", id: a },
+          { kind: "post", id: draft },
+        ],
+      }),
+    );
+    assert.deepEqual(res.deleted.map((d: any) => d.kind), ["post", "look", "product"], "posts, then looks, then products; duplicates once");
+    assert.equal(res.deleted[1].name, "Airport look");
+    assert.equal(res.refused.length, 1);
+    assert.equal(res.refused[0].kind, "brand");
+    assert.equal(res.refused[0].name, "Brand Hapus");
+    assert.match(res.refused[0].reason, /has 1 product/);
+    let s = await state();
+    assert.equal(s.looks.length, 0);
+    assert.equal(s.posts.length, 0);
+    assert.ok(!s.products.some((p: any) => p.id === a));
+
+    // A brand and its product in one batch; unknown IDs are reported, not fatal.
+    const both = await json(send(base + "/delete", { items: [{ kind: "brand", id: brand.id }, { kind: "product", id: branded.id }, { kind: "look", id: "nope" }] }));
+    assert.deepEqual(both.deleted.map((d: any) => d.kind), ["product", "brand"]);
+    assert.match(both.refused[0].reason, /Not found/);
+
+    // Input limits.
+    assert.equal((await send(base + "/delete", { items: [] })).status, 400);
+    assert.equal((await send(base + "/delete", { items: Array.from({ length: 101 }, (_, i) => ({ kind: "post", id: "x" + i })) })).status, 400);
+    assert.equal((await send(base + "/delete", { items: [{ kind: "image", id: "x" }] })).status, 400);
+
+    // MCP: published posts are kept.
+    const look2 = await json(send(base + "/records/look", { title: "L2", pieces: [{ piece: "Celana", productId: b }] }));
+    const published = (await json(send(base + "/records/post", { title: "Pub", platform: "tiktok", segments: ["Teks #afiliasi"], status: "published", publishedUrl: "https://tiktok.com/x" }))).id;
+    const viaMcp = await tool("delete_records", { items: [{ kind: "post", id: published }, { kind: "look", id: look2.id }] });
+    assert.equal(viaMcp.isError, false);
+    assert.deepEqual(viaMcp.data.deleted.map((d: any) => d.id), [look2.id]);
+    assert.match(viaMcp.data.refused[0].reason, /Published posts cannot be deleted/);
+    assert.equal((await tool("delete_records", { items: [] })).isError, true);
+    s = await state();
+    assert.ok(s.posts.some((p: any) => p.id === published));
+  } finally {
+    await mf.dispose();
   }
 });

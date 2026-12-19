@@ -43,6 +43,8 @@ Like Rawatlogi, Copy Their Style does no writing or styling AI of its own. That 
 
 9. **Post on several platforms at once**: on a new post, tick the platforms (X, Threads, Facebook, Pinterest, TikTok). Each gets its own caption editor, and *Save* creates one post per ticked platform, sharing the images, products, schedule and status. *Create captions* (`POST /api/copytheirstyle/captions`) sends the look, its products and the writing guidelines to Gemini, fills the editors (nothing is saved) and checks the result with the same rules as `save_drafts`. If a check fails, the request is retried once with the failed checks, and anything still failing is listed for you to fix. Each click counts once toward `GEMINI_DAILY_LIMIT`.
 
+10. **Delete**: brand, product, look and post pages have a *Delete* button in the header. The Looks, Products, Brands and Writing lists have *Select*: tick rows (clicking a row ticks it; ticks survive paging and search), *Select all shown*, then *Delete selected*. Both use `POST /api/copytheirstyle/delete` (up to 100 items; MCP: `delete_records`). Posts are deleted first, then looks, products and brands, so a look can go with its posts in one batch. The traceability rules still apply: published posts are kept, and a look with posts, a product used by a look or post, or a brand with products is refused and listed with the reason.
+
 The look and product pages have "Ask LLM to…" buttons that copy a ready-made request naming these tools, to paste into your LLM.
 
 ## How isolation works

@@ -18,7 +18,7 @@ import { isLoopback } from "./security";
 import { fail, get, getBrand, list, listBrands, now, type Kind, type StyleEnv } from "./db";
 export type { StyleEnv } from "./db";
 import { registerDraftRoutes } from "./drafts";
-import { registerBrandRoutes } from "./brands";
+import { deleteBrand, registerBrandRoutes } from "./brands";
 import { registerMcp } from "./mcp";
 import { generateImages, generateJson } from "./gemini";
 import { captionPrompt, captionSchema } from "../../shared/copytheirstyle/captionPrompt";
@@ -444,37 +444,76 @@ app.put("/api/records/:kind/:id", async (c) => {
     await cleanupImages(c.env, productImageIds(previous.data).filter((id) => !kept.has(id)));
   } else await cleanupImages(c.env, previous.data.imageId !== data.imageId ? [previous.data.imageId] : []);
   // A photo-only change does not alter what an approved post says.
-  // The card and short description appear only on the card image, never in post text.
-  if (kind === "product" && changedBesides(data, previous.data, ["imageId", "images", "card", "shortDescription", "description"]))
+  // The card and short description appear only on the card image, never in post text; style tags are for filtering.
+  if (kind === "product" && changedBesides(data, previous.data, ["imageId", "images", "card", "shortDescription", "description", "styleTags"]))
     await reopenPosts(c.env, (p) => p.productIds.includes(previous.id), "Linked product details changed. Review this draft again.");
   if (kind === "look" && changedBesides(data, previous.data, ["imageId", "generatedImages"]))
     await reopenPosts(c.env, (p) => p.lookId === previous.id, "The linked look changed. Review this draft again.");
   return c.json(await get(c.env.DB, previous.id, kind));
 });
-app.delete("/api/records/:kind/:id", async (c) => {
-  const kind = c.req.param("kind") as Kind, id = c.req.param("id");
-  if (!schemas[kind]) throw new HTTPException(404);
-  const record = await get<any>(c.env.DB, id, kind);
+/** Delete one record with the traceability rules; returns its display name. */
+async function deleteRecord(env: StyleEnv, kind: Kind, id: string): Promise<string> {
+  const record = await get<any>(env.DB, id, kind);
   if (kind === "product") {
-    const [looks, posts] = await Promise.all([list<Look>(c.env.DB, "look"), list<Post>(c.env.DB, "post")]);
+    const [looks, posts] = await Promise.all([list<Look>(env.DB, "look"), list<Post>(env.DB, "post")]);
     if (looks.some((l) => l.data.pieces.some((p) => p.productId === id)) || posts.some((p) => p.data.productIds.includes(id)))
       fail("This product is used by a look or post. Unlink it first, or keep it for traceability.");
   }
   if (kind === "look") {
-    const posts = await list<Post>(c.env.DB, "post");
-    if (posts.some((p) => p.data.lookId === id)) fail("This look has posts. Keep it for traceability.");
+    const posts = await list<Post>(env.DB, "post");
+    if (posts.some((p) => p.data.lookId === id)) fail("This look has posts. Delete them first, or keep it for traceability.");
   }
   if (kind === "post" && record.data.status === "published") fail("Published posts cannot be deleted.");
-  await c.env.DB.prepare("DELETE FROM records WHERE id=? AND kind=?").bind(id, kind).run();
+  await env.DB.prepare("DELETE FROM records WHERE id=? AND kind=?").bind(id, kind).run();
   await cleanupImages(
-    c.env,
+    env,
     kind === "post"
       ? [...(record.data.segmentImages ?? []), ...(record.data.images ?? [])]
       : kind === "look"
         ? lookImageIds(record.data)
         : productImageIds(record.data),
   );
+  return kind === "product" ? record.data.name : record.data.title;
+}
+app.delete("/api/records/:kind/:id", async (c) => {
+  const kind = c.req.param("kind") as Kind, id = c.req.param("id");
+  if (!schemas[kind]) throw new HTTPException(404);
+  await deleteRecord(c.env, kind, id);
   return c.json({ ok: true });
+});
+
+// ---- Bulk delete ----
+// Deletes many brands, products, looks and posts in one request. Posts go first, then looks,
+// products and brands, so a look can be deleted together with its posts (and a brand with its
+// products). Each item keeps the single-delete rules; refused items are reported, the rest deleted.
+export const DELETE_KINDS = ["post", "look", "product", "brand"] as const;
+export const MAX_BULK_DELETE = 100;
+const bulkDeleteRequest = z.object({
+  items: z
+    .array(z.object({ kind: z.enum(DELETE_KINDS), id: z.string().min(1).max(100) }))
+    .min(1, "Choose at least one item to delete.")
+    .max(MAX_BULK_DELETE, `Delete at most ${MAX_BULK_DELETE} items at a time.`),
+});
+app.post("/api/delete", async (c) => {
+  const { items } = bulkDeleteRequest.parse(await c.req.json());
+  const unique = [...new Map(items.map((i) => [i.kind + ":" + i.id, i])).values()].sort(
+    (a, b) => DELETE_KINDS.indexOf(a.kind) - DELETE_KINDS.indexOf(b.kind),
+  );
+  const deleted: { kind: string; id: string; name: string }[] = [];
+  const refused: { kind: string; id: string; name: string; reason: string }[] = [];
+  for (const item of unique) {
+    try {
+      const name = item.kind === "brand" ? await deleteBrand(c.env, item.id, cleanupImages) : await deleteRecord(c.env, item.kind, item.id);
+      deleted.push({ ...item, name });
+    } catch (e) {
+      if (!(e instanceof HTTPException)) throw e;
+      const found: any =
+        item.kind === "brand" ? await getBrand(c.env.DB, item.id).catch(() => null) : await get<any>(c.env.DB, item.id, item.kind).catch(() => null);
+      const name: string = found?.data.title ?? found?.data.name ?? "";
+      refused.push({ ...item, name, reason: e.status === 404 ? "Not found (already deleted?)" : e.message });
+    }
+  }
+  return c.json({ deleted, refused });
 });
 
 registerDraftRoutes(app);

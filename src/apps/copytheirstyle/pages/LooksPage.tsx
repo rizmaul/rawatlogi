@@ -4,6 +4,7 @@ import { aesthetics } from "../../../../shared/copytheirstyle/brand";
 import type { Workspace } from "../useWorkspace";
 import { Empty, Link, Tag, Thumb } from "../components/ui";
 import { matchesQuery, Pagination, SearchInput, usePaged } from "../components/Pager";
+import { Selectable, SelectionBar, SelectToggle, useSelection } from "../components/Selection";
 
 export function LookTile({ ws, id }: { ws: Workspace; id: string }) {
   const l = ws.look(id)!;
@@ -33,6 +34,7 @@ export function LooksPage({ ws }: { ws: Workspace }) {
     matchesQuery(query, [l.data.title, l.data.inspiration, l.data.occasion, l.data.description, ...l.data.pieces.map((p) => p.piece)]),
   );
   const paged = usePaged(looks, 12, query);
+  const selection = useSelection(ws.state.looks.map((l) => l.id));
   return (
     <>
       <div className="cts-page-head">
@@ -46,12 +48,17 @@ export function LooksPage({ ws }: { ws: Workspace }) {
       </div>
       <div className="cts-toolbar">
         <SearchInput value={query} onChange={setQuery} label="Search looks" placeholder="Title, who wore it, occasion, piece" />
+        <span className="cts-spacer" />
+        {ws.state.looks.length > 0 && <SelectToggle selection={selection} />}
       </div>
+      <SelectionBar ws={ws} selection={selection} kind="look" shownIds={looks.map((l) => l.id)} />
       {looks.length ? (
         <>
           <div className="cts-tiles">
             {paged.items.map((l) => (
-              <LookTile key={l.id} ws={ws} id={l.id} />
+              <Selectable key={l.id} selection={selection} id={l.id} label={l.data.title} tile>
+                <LookTile ws={ws} id={l.id} />
+              </Selectable>
             ))}
           </div>
           <Pagination paged={paged} label="Look pages" />

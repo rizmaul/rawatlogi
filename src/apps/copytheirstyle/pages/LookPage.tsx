@@ -4,6 +4,7 @@ import { aestheticKeys, aesthetics, matchLevels } from "../../../../shared/copyt
 import { lookSchema, type Look, type Piece } from "../../../../shared/copytheirstyle/model";
 import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
+import { DeleteButton } from "../components/Selection";
 import { LookImages } from "../components/LookImages";
 import { CreatePostModal } from "../components/CreatePostModal";
 import { AskLLM, Empty, Field, ImagePicker, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
@@ -60,9 +61,6 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
       setError((err as Error).message);
     }
   }
-  async function remove() {
-    if (record && (await ws.remove("look", record.id).catch(() => false))) ws.go({ page: "looks" });
-  }
   const posts = record ? ws.state.posts.filter((p) => p.data.lookId === record.id) : [];
   return (
     <form onSubmit={submit}>
@@ -96,6 +94,17 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
                 fail={ws.setError}
               />
             </>
+          )}
+          {record && (
+            <DeleteButton
+              ws={ws}
+              kind="look"
+              id={record.id}
+              name={record.data.title}
+              done={() => ws.go({ page: "looks" })}
+              disabled={posts.length > 0}
+              title={posts.length ? "This look has posts. Delete them first (Writing → Select)." : undefined}
+            />
           )}
           <button type="submit" className="cts-btn primary" disabled={ws.busy || uploading || (!!record && !dirty)}>
             <Check size={16} /> {record ? "Save changes" : "Save look"}
@@ -223,9 +232,6 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
                   </li>
                 )}
               />
-              <button type="button" className="cts-btn text danger cts-gap" onClick={remove}>
-                <Trash2 size={14} /> Delete look
-              </button>
             </>
           )}
         </section>

@@ -1,4 +1,4 @@
-import { Check, Copy, Sparkles, Trash2 } from "lucide-react";
+import { Check, Copy, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { aestheticKeys, aesthetics, brandHashtags, series, seriesKeys } from "../../../../shared/copytheirstyle/brand";
 import {
@@ -16,6 +16,7 @@ import { api, type Route } from "../lib";
 import { blankCaption, CaptionEditor, type Caption } from "../components/CaptionEditor";
 import type { Workspace } from "../useWorkspace";
 import { PostImages } from "../components/PostImages";
+import { DeleteButton } from "../components/Selection";
 import { Empty, Field, Link, PlatformBadge, StatusTag, Tag, Thumb, useCopy } from "../components/ui";
 
 type CaptionResult = {
@@ -209,9 +210,6 @@ export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, {
       setWriting(false);
     }
   }
-  async function remove() {
-    if (record && (await ws.remove("post", record.id).catch(() => false))) ws.go({ page: "studio" });
-  }
   return (
     <form onSubmit={submit}>
       <div className="cts-page-head">
@@ -228,6 +226,9 @@ export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, {
             <button type="button" className="cts-btn secondary" onClick={() => copy(captions[data.platform].segments.join("\n\n"))}>
               <Copy size={15} /> Copy text
             </button>
+          )}
+          {record && !readOnly && (
+            <DeleteButton ws={ws} kind="post" id={record.id} name={record.data.title} done={() => ws.go({ page: "studio" })} />
           )}
           {!readOnly && (
             <button type="submit" className="cts-btn primary" disabled={ws.busy || writing || uploading > 0 || !ordered.length}>
@@ -410,11 +411,6 @@ export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, {
                   </button>
                 )}
               </>
-            )}
-            {record && !readOnly && (
-              <button type="button" className="cts-btn text danger cts-gap" onClick={remove}>
-                <Trash2 size={14} /> Delete post
-              </button>
             )}
           </section>
         </div>

@@ -34,6 +34,7 @@ All list tools take `page` (1-based) and `pageSize` (max 50, default 20).
 | | `update_post` | `postId` | `segments`, `headline`, `linkUrl`, `aesthetic`, `series`, `scheduledAtJakarta`, `status`, `publishedUrl`, `warnings`, `segmentImages` |
 | | `delete_post` | `postId` | Unpublished only |
 | | `get_image_brief` | `postId` | Sizes, product photos, image guidelines |
+| Delete | `delete_records` | `items` (1-100 `{ kind, id }`, kind `brand`/`product`/`look`/`post`) | Only when the user asks. Posts go first, then looks, products, brands; single-delete rules apply; returns `deleted` and `refused` (with reasons) |
 | Calendar | `get_calendar` | `from`, `to` (`YYYY-MM-DD`, WIB) | |
 | Backup | `export_workspace` | – | JSON of products, looks, posts; excludes image bytes |
 

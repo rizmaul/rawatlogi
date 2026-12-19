@@ -16,6 +16,17 @@ const taken = (name: string) => new HTTPException(409, { message: `A brand named
 const productsOf = async (env: StyleEnv, brandId: string) =>
   (await list<Product>(env.DB, "product")).filter((p) => p.data.brandId === brandId);
 
+/** Delete a brand; refused while products link it. Returns the deleted brand's name. */
+export async function deleteBrand(env: StyleEnv, id: string, cleanupImages: Helpers["cleanupImages"]) {
+  const brand = await getBrand(env.DB, id);
+  const used = await productsOf(env, brand.id);
+  if (used.length)
+    fail(`This brand has ${used.length} product${used.length === 1 ? "" : "s"}. Move ${used.length === 1 ? "it" : "them"} to another brand first, or keep the brand.`);
+  await env.DB.prepare("DELETE FROM brands WHERE id=?").bind(brand.id).run();
+  await cleanupImages(env, [brand.data.logoImageId]);
+  return brand.data.name;
+}
+
 export function registerBrandRoutes(app: Hono<{ Bindings: StyleEnv }>, h: Helpers) {
   app.get("/api/brands", async (c) => c.json(await listBrands(c.env.DB)));
   app.get("/api/brands/:id", async (c) => c.json(await getBrand(c.env.DB, c.req.param("id"))));
@@ -63,12 +74,7 @@ export function registerBrandRoutes(app: Hono<{ Bindings: StyleEnv }>, h: Helper
   });
 
   app.delete("/api/brands/:id", async (c) => {
-    const brand = await getBrand(c.env.DB, c.req.param("id"));
-    const used = await productsOf(c.env, brand.id);
-    if (used.length)
-      fail(`This brand has ${used.length} product${used.length === 1 ? "" : "s"}. Move ${used.length === 1 ? "it" : "them"} to another brand first, or keep the brand.`);
-    await c.env.DB.prepare("DELETE FROM brands WHERE id=?").bind(brand.id).run();
-    await h.cleanupImages(c.env, [brand.data.logoImageId]);
+    await deleteBrand(c.env, c.req.param("id"), h.cleanupImages);
     return c.json({ ok: true });
   });
 }

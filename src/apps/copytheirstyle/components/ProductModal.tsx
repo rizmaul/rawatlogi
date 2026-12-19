@@ -28,6 +28,7 @@ export const blankProduct: Product = {
   card: null,
   images: [],
   description: "",
+  styleTags: null,
 };
 const num = (v: string) => (v === "" ? null : Number(v));
 

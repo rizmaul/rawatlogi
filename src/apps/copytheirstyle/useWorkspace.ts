@@ -92,6 +92,27 @@ export function useWorkspace() {
     setNotice(`${kind[0].toUpperCase() + kind.slice(1)} deleted`);
     return true;
   }
+  /**
+   * Delete brands, products, looks and posts in one request (POST /delete). Asks first. Refused
+   * items (published posts, records still in use) are kept and listed in the error banner.
+   */
+  async function bulkDelete(items: { kind: DeleteKind; id: string }[], question?: string): Promise<BulkDeleteResult | null> {
+    if (!items.length) return null;
+    const counts = (["post", "look", "product", "brand"] as const)
+      .map((k) => [k, items.filter((i) => i.kind === k).length] as const)
+      .filter(([, n]) => n)
+      .map(([k, n]) => `${n} ${k}${n === 1 ? "" : "s"}`);
+    if (!confirm(question ?? `Delete ${counts.join(", ")}? This cannot be undone.`)) return null;
+    const result = await mutate<BulkDeleteResult>("/delete", { items });
+    const one = items.length === 1;
+    if (result.deleted.length) setNotice(one ? `${items[0].kind[0].toUpperCase() + items[0].kind.slice(1)} deleted` : `Deleted ${result.deleted.length} of ${items.length}`);
+    if (result.refused.length)
+      setError(
+        (one ? "Not deleted: " : `${result.refused.length} not deleted: `) +
+          result.refused.map((r) => (r.name ? `"${r.name}": ` : "") + r.reason).join(" · "),
+      );
+    return result;
+  }
   /** Brands have their own table and API (/brands), not the generic /records routes. */
   async function saveBrand(data: Brand, record?: RecordItem<Brand>) {
     const result = await mutate<RecordItem<Brand>>(
@@ -129,6 +150,7 @@ export function useWorkspace() {
     mutate,
     save,
     remove,
+    bulkDelete,
     product,
     look,
     brand,
@@ -142,3 +164,9 @@ export function useWorkspace() {
   };
 }
 export type Workspace = ReturnType<typeof useWorkspace>;
+
+export type DeleteKind = "brand" | "product" | "look" | "post";
+export type BulkDeleteResult = {
+  deleted: { kind: DeleteKind; id: string; name: string }[];
+  refused: { kind: DeleteKind; id: string; name: string; reason: string }[];
+};

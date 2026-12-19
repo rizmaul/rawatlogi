@@ -11,7 +11,132 @@ const {
   normalizeShopify,
   normalizeZara,
   normalizeInditex,
+  typesOf,
+  pickTypeCategories,
+  candidateIds,
+  shopifyType,
+  coverageLines,
 } = scraper;
+
+test("menu and product names map to one clothing type", () => {
+  const cases: Record<string, string[]> = {
+    "T-SHIRTS": ["t-shirts"],
+    "POLO SHIRTS": ["t-shirts"],
+    "SHIRTS": ["shirts"],
+    "Shirts | Blouses": ["shirts"],
+    "OVERSHIRTS": ["shirts"],
+    "SWEATSHIRTS | HOODIES": ["sweatshirts"],
+    "Tops | Bodysuits": ["tops"],
+    "JUMPERS | CARDIGANS": ["knitwear"],
+    "COATS | PUFFERS": ["jackets"],
+    "JACKETS | BLAZERS": ["jackets"],
+    "Jeans": ["jeans"],
+    "TROUSERS": ["trousers"],
+    "Skirts": ["skirts"],
+    "Dresses and Jumpsuits": ["dresses"],
+    "SHOES": ["shoes"],
+    "Bags and purses": ["bags"],
+    "ACCESSORIES | JEWELLERY": ["accessories"],
+    "Short Sleeves": [],
+    "Bootcut | Flare": [],
+    "Capris and shorts": ["shorts"],
+    "SWEATSHIRTS | JOGGERS": ["sweatshirts", "trousers"],
+    "Erigo Progressive Tee The Flag White - Kaos Unisex": ["t-shirts"],
+  };
+  for (const [name, want] of Object.entries(cases)) assert.deepEqual(typesOf(name), want, name);
+});
+
+// Shapes and names copied from the stores' menus (Zara uses redirectCategoryId, Inditex viewCategoryId).
+const zaraWoman = {
+  id: 1, name: "WOMAN",
+  subcategories: [
+    { id: 2, name: "NEW COLLECTION", subcategories: [
+      { id: 3, name: "COLLECTION", subcategories: [
+        { id: 10, name: "T-SHIRTS", redirectCategoryId: 11 },
+        { id: 12, name: "JEANS", redirectCategoryId: 13 },
+        { id: 14, name: "SWEATSHIRTS | JOGGERS", redirectCategoryId: 15 },
+        { id: 16, name: "SHOES | BAGS", subcategories: [
+          { id: 17, name: "SHOES", redirectCategoryId: 18 },
+          { id: 19, name: "BAGS", redirectCategoryId: 20 },
+          { id: 27, name: "ACCESSORIES | JEWELLERY", redirectCategoryId: 28 }, // a section heading does not restrict
+        ] },
+        { id: 21, name: "PERFUMES", redirectCategoryId: 22 },
+        { id: 23, name: "COATS", redirectCategoryId: 24, subcategories: [
+          { id: 25, name: "SHORTS", redirectCategoryId: 26 }, // short coats, not shorts
+        ] },
+      ] },
+    ] },
+    { id: 30, name: "SALE", subcategories: [
+      { id: 35, name: "", subcategories: [ // Zara nests sale pages under an unnamed group
+        { id: 31, name: "T-SHIRTS", redirectCategoryId: 32 },
+        { id: 33, name: "SHORTS | BERMUDAS", redirectCategoryId: 34 },
+      ] },
+    ] },
+  ],
+};
+
+test("Zara-style menu: one entry per type, sale only for types the main menu lacks", () => {
+  const picks = pickTypeCategories(zaraWoman);
+  const byType = Object.fromEntries(picks.map((p: any) => [p.type, p]));
+  assert.deepEqual(Object.keys(byType).sort(), ["accessories", "bags", "jackets", "jeans", "shoes", "shorts", "sweatshirts", "t-shirts"]);
+  assert.equal(byType["t-shirts"].ids[0], 11, "main menu T-SHIRTS, not the sale one");
+  assert.equal(byType["t-shirts"].path, "WOMAN / NEW COLLECTION / COLLECTION / T-SHIRTS");
+  assert.equal(byType["shoes"].ids[0], 18, "SHOES | BAGS is split into its children");
+  assert.equal(byType["bags"].ids[0], 20);
+  assert.equal(byType["sweatshirts"].ids[0], 15, "a two-type entry is used when nothing plainer exists");
+  assert.equal(byType["shorts"].ids[0], 34, "shorts come from SALE, the only place they appear");
+});
+
+test("Inditex-style menu: shallowest entry wins, party and collab pages are skipped", () => {
+  const pb = {
+    id: 1, name: "WOMAN",
+    subcategories: [
+      { id: 2, name: "COLLECTION", subcategories: [
+        { id: 3, name: "Party", viewCategoryId: 4, subcategories: [
+          { id: 4, name: "See all" },
+          { id: 5, name: "Tops | Bodysuits" },
+        ] },
+        { id: 6, name: "Jeans", viewCategoryId: 7, subcategories: [{ id: 7, name: "See all" }, { id: 8, name: "Baggy" }] },
+        { id: 9, name: "Tops | Bodysuits", viewCategoryId: 10, subcategories: [{ id: 10, name: "See all" }] },
+        { id: 11, name: "Collaborations", subcategories: [{ id: 12, name: "Dresses" }] },
+      ] },
+    ],
+  };
+  const byType = Object.fromEntries(pickTypeCategories(pb).map((p: any) => [p.type, p]));
+  assert.deepEqual(Object.keys(byType).sort(), ["jeans", "tops"]);
+  assert.equal(byType.tops.ids[0], 10);
+  assert.equal(byType.jeans.ids[0], 7);
+});
+
+test("an entry without a see-all page falls back to its own id, then its sub-pages", () => {
+  // Bershka: "Jeans" has style pages but no "See all"; Stradivarius: "Shoes / Shop by product / All".
+  assert.deepEqual(candidateIds({ id: 1, name: "Jeans", subcategories: [{ id: 2, name: "Baggy" }, { id: 3, name: "Straight" }] }), [1, 2, 3]);
+  assert.deepEqual(
+    candidateIds({ id: 1, name: "Shoes", subcategories: [{ id: 2, name: "Shop by product", subcategories: [{ id: 3, name: "All", viewCategoryId: 4 }, { id: 5, name: "Party", viewCategoryId: 6 }] }] }),
+    [1, 4, 2], // the "All" page comes before the bare "Shop by product" heading
+  );
+});
+
+test("Shopify type comes from product type, then title, then tags", () => {
+  assert.equal(shopifyType({ product_type: "Kemeja", title: "Tee" }), "shirts");
+  assert.equal(shopifyType({ product_type: "", title: "Layla Abaya | Black" }), "dresses");
+  assert.equal(shopifyType({ product_type: "", title: "Yura", tags: ["shawl", "new"] }), "accessories");
+  assert.equal(shopifyType({ product_type: "Gift card", title: "Voucher", tags: [] }), null);
+});
+
+test("another colour of the same item merges into the first", () => {
+  const first = { colors: ["Black"], images: ["https://x/a.jpg"] };
+  scraper.mergeColour(first, { colors: ["Ecru", "Black"], images: ["https://x/b.jpg", "https://x/a.jpg"] });
+  assert.deepEqual(first, { colors: ["Black", "Ecru"], images: ["https://x/a.jpg", "https://x/b.jpg"] });
+});
+
+test("coverage lines list found types and the ones missing", () => {
+  const lines = coverageLines([
+    { gender: "women", type: "jeans", path: "x", count: 10 },
+    { gender: "women", type: "skirts", path: "x", count: 0 },
+  ]);
+  assert.match(lines[0], /^ {2}women: jeans 10\n {4}missing: t-shirts, .*skirts/);
+});
 
 test("Inditex prices are hundredths of a rupiah", () => {
   assert.equal(inditexPrice("64990000"), 649900);

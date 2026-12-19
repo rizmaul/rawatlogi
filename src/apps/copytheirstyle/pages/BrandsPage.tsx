@@ -5,6 +5,7 @@ import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
 import { Empty, Link, Tag, Thumb } from "../components/ui";
 import { matchesQuery, PagedList, Pagination, SearchInput, usePaged } from "../components/Pager";
+import { DeleteButton, SelectionBar, SelectToggle, useSelection } from "../components/Selection";
 
 /** Products and looks that a brand reaches through its products. */
 function brandUsage(ws: Workspace, brandId: string) {
@@ -53,6 +54,7 @@ export function BrandsPage({ ws }: { ws: Workspace }) {
     [ws.state, query, origin],
   );
   const paged = usePaged(rows, 15, `${query}|${origin}`);
+  const selection = useSelection(ws.state.brands.map((b) => b.id));
   const unbranded = ws.state.products.filter((p) => !p.data.brandId).length;
   return (
     <>
@@ -75,13 +77,21 @@ export function BrandsPage({ ws }: { ws: Workspace }) {
             </button>
           ))}
         </div>
+        <span className="cts-spacer" />
+        {ws.state.brands.length > 0 && <SelectToggle selection={selection} />}
       </div>
+      <SelectionBar ws={ws} selection={selection} kind="brand" shownIds={rows.map((r) => r.brand.id)} />
       {rows.length ? (
         <section className="cts-card cts-table-card">
           <div className="cts-table-wrap">
             <table className="cts-table cts-brand-table">
               <thead>
                 <tr>
+                  {selection.on && (
+                    <th scope="col" className="cts-select-col">
+                      <span className="cts-sr">Select</span>
+                    </th>
+                  )}
                   <th scope="col">Brand</th>
                   <th scope="col">Origin</th>
                   <th scope="col">Price tier</th>
@@ -92,7 +102,29 @@ export function BrandsPage({ ws }: { ws: Workspace }) {
               </thead>
               <tbody>
                 {paged.items.map(({ brand: b, products, looks, minPrice, maxPrice }) => (
-                  <tr key={b.id} onClick={() => ws.go({ page: "brand", id: b.id })}>
+                  <tr
+                    key={b.id}
+                    className={selection.on && selection.has(b.id) ? "on" : undefined}
+                    onClickCapture={(e) => {
+                      if (!selection.on || (e.target as HTMLElement).closest("input")) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      selection.toggle(b.id);
+                    }}
+                    onClick={() => ws.go({ page: "brand", id: b.id })}
+                  >
+                    {selection.on && (
+                      <td className="cts-select-col">
+                        <input
+                          type="checkbox"
+                          className="cts-select-box"
+                          checked={selection.has(b.id)}
+                          onChange={() => selection.toggle(b.id)}
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Select ${b.data.name}`}
+                        />
+                      </td>
+                    )}
                     <th scope="row">
                       <span className="cts-row-inline">
                         <Thumb imageId={b.data.logoImageId} label={b.data.name} size="sm" />
@@ -184,6 +216,15 @@ export function BrandPage({ ws, id }: { ws: Workspace; id: string }) {
           <button className="cts-btn secondary" onClick={() => ws.setBrandModal({ record: b })}>
             <Pencil size={15} /> Edit
           </button>
+          <DeleteButton
+            ws={ws}
+            kind="brand"
+            id={id}
+            name={d.name}
+            done={() => ws.go({ page: "brands" })}
+            disabled={products.length > 0}
+            title={products.length ? "Move or delete this brand's products first" : undefined}
+          />
           <button className="cts-btn primary" onClick={() => ws.setProductModal({ brandId: id })}>
             <Plus size={15} /> Add product
           </button>

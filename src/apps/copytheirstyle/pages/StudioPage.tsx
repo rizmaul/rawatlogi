@@ -5,6 +5,7 @@ import { dateTime } from "../lib";
 import type { Workspace } from "../useWorkspace";
 import { matchesQuery, Pagination, SearchInput, usePaged } from "../components/Pager";
 import { Empty, Link, PlatformBadge, StatusTag } from "../components/ui";
+import { Selectable, SelectionBar, SelectToggle, useSelection } from "../components/Selection";
 
 export function PostRow({ ws, post: p }: { ws: Workspace; post: RecordItem<Post> }) {
   const subject = p.data.lookId ? ws.look(p.data.lookId)?.data.title : ws.product(p.data.productIds[0] ?? "")?.data.name;
@@ -33,6 +34,7 @@ export function StudioPage({ ws }: { ws: Workspace }) {
       matchesQuery(query, [p.data.title, ...p.data.segments, ws.look(p.data.lookId)?.data.title, ...p.data.productIds.map((id) => ws.product(id)?.data.name)]),
   );
   const paged = usePaged(posts, 15, `${platform}|${status}|${query}`);
+  const selection = useSelection(ws.state.posts.map((p) => p.id));
   return (
     <>
       <div className="cts-page-head">
@@ -64,12 +66,16 @@ export function StudioPage({ ws }: { ws: Workspace }) {
           <option value="approved">Approved</option>
           <option value="published">Published</option>
         </select>
+        {ws.state.posts.length > 0 && <SelectToggle selection={selection} />}
       </div>
+      <SelectionBar ws={ws} selection={selection} kind="post" shownIds={posts.map((p) => p.id)} />
       {posts.length ? (
         <>
           <div className="cts-list">
             {paged.items.map((p) => (
-              <PostRow key={p.id} ws={ws} post={p} />
+              <Selectable key={p.id} selection={selection} id={p.id} label={p.data.title}>
+                <PostRow ws={ws} post={p} />
+              </Selectable>
             ))}
           </div>
           <Pagination paged={paged} label="Post pages" />

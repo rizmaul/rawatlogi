@@ -7,13 +7,15 @@ import { api, imageUrl, rupiah, uploadImage } from "./lib";
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1920;
 /** Bump when the layout changes so every card counts as out of date and is redrawn. */
-const LAYOUT_VERSION = 1;
+const LAYOUT_VERSION = 2;
 
 const INK = "#1c1917";
 const SOFT = "#57534e";
 const PAPER = "#faf7f2";
 const CLAY = "#b4532a";
 const LINE = "#e7e0d6";
+const BAND = "#8b1e2b";
+const BAND_SOFT = "#f3d0d4";
 const SERIF = "Fraunces, Georgia, serif";
 const SANS = "Inter, system-ui, sans-serif";
 
@@ -113,7 +115,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 /** Draw the card and return it as an image file (PNG, or JPEG if the PNG is too large to upload). */
 export async function renderProductCard(input: CardInput): Promise<File> {
   await Promise.all(
-    [`600 68px ${SERIF}`, `600 36px ${SANS}`, `400 38px ${SANS}`, `700 60px ${SANS}`, `500 28px ${SANS}`].map((f) =>
+    [`600 66px ${SERIF}`, `500 39px ${SANS}`, `400 36px ${SANS}`, `700 66px ${SANS}`].map((f) =>
       document.fonts.load(f).catch(() => []),
     ),
   );
@@ -122,70 +124,54 @@ export async function renderProductCard(input: CardInput): Promise<File> {
   canvas.width = CARD_WIDTH;
   canvas.height = CARD_HEIGHT;
   const ctx = canvas.getContext("2d")!;
-  const M = 80; // side margin
+
+  // Pattern B "Clay band": white photo area on top, a solid deep-red band below carrying the text.
+  const M = 54; // band padding (18px at the 1/3-scale design)
+  const bandTop = 1290; // photo area height (430px at 1/3 scale)
   const textWidth = CARD_WIDTH - M * 2;
 
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
-
-  // Photo panel: white, so photos with a cleared background and white-background photos both look intended.
-  const panel = { x: M, y: 100, w: CARD_WIDTH - M * 2, h: 1160 };
-  ctx.save();
-  ctx.shadowColor = "rgba(28, 25, 23, 0.08)";
-  ctx.shadowBlur = 40;
-  ctx.shadowOffsetY = 12;
-  roundRect(ctx, panel.x, panel.y, panel.w, panel.h, 36);
   ctx.fillStyle = "#ffffff";
-  ctx.fill();
-  ctx.restore();
-  const pad = 70;
-  const scale = Math.min((panel.w - pad * 2) / photo.naturalWidth, (panel.h - pad * 2) / photo.naturalHeight);
+  ctx.fillRect(0, 0, CARD_WIDTH, bandTop);
+  const pad = 90;
+  const scale = Math.min((CARD_WIDTH - pad * 2) / photo.naturalWidth, (bandTop - pad * 2) / photo.naturalHeight);
   const pw = photo.naturalWidth * scale;
   const ph = photo.naturalHeight * scale;
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(photo, panel.x + (panel.w - pw) / 2, panel.y + (panel.h - ph) / 2, pw, ph);
+  ctx.drawImage(photo, (CARD_WIDTH - pw) / 2, (bandTop - ph) / 2, pw, ph);
 
-  // Text block.
-  let y = panel.y + panel.h + 100;
+  ctx.fillStyle = BAND;
+  ctx.fillRect(0, bandTop, CARD_WIDTH, CARD_HEIGHT - bandTop);
+
+  let y = bandTop + M + 36;
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
   if (input.brand) {
-    ctx.font = `600 36px ${SANS}`;
-    ctx.fillStyle = CLAY;
-    ctx.letterSpacing = "6px";
-    ctx.fillText(wrap(ctx, input.brand.toUpperCase(), textWidth, 1)[0] ?? "", M, y);
-    ctx.letterSpacing = "0px";
-    y += 78;
+    ctx.font = `500 39px ${SANS}`;
+    ctx.fillStyle = BAND_SOFT;
+    ctx.fillText(wrap(ctx, input.brand, textWidth, 1)[0] ?? "", M, y);
+    y += 82;
   }
-  ctx.font = `600 68px ${SERIF}`;
-  ctx.fillStyle = INK;
+  ctx.font = `600 66px ${SERIF}`;
+  ctx.fillStyle = "#ffffff";
   for (const line of wrap(ctx, input.name, textWidth, 2)) {
     ctx.fillText(line, M, y);
-    y += 80;
+    y += 76;
   }
   if (input.shortDescription) {
-    y += 6;
-    ctx.font = `400 38px ${SANS}`;
-    ctx.fillStyle = SOFT;
-    for (const line of wrap(ctx, input.shortDescription, textWidth, 3)) {
+    y += 4;
+    ctx.font = `400 36px ${SANS}`;
+    ctx.fillStyle = BAND_SOFT;
+    for (const line of wrap(ctx, input.shortDescription, textWidth, 2)) {
       ctx.fillText(line, M, y);
-      y += 54;
+      y += 50;
     }
   }
-
-  // Footer: price on the left, app name on the right, above a thin rule.
-  const footer = CARD_HEIGHT - 90;
-  ctx.fillStyle = LINE;
-  ctx.fillRect(M, footer - 90, textWidth, 2);
+  // Price pinned to the bottom of the band.
   if (input.price !== null) {
-    ctx.font = `700 60px ${SANS}`;
-    ctx.fillStyle = INK;
-    ctx.fillText(rupiah(input.price).replace(/ /g, " "), M, footer);
+    ctx.font = `700 66px ${SANS}`;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(rupiah(input.price).replace(/\u00a0/g, " "), M, CARD_HEIGHT - M);
   }
-  ctx.font = `500 28px ${SANS}`;
-  ctx.fillStyle = SOFT;
-  ctx.textAlign = "right";
-  ctx.fillText("copy their style", CARD_WIDTH - M, footer);
 
   const blob = (type: string, quality?: number) =>
     new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not draw the card."))), type, quality));
