@@ -73,7 +73,7 @@ function Page({ ws }: { ws: Workspace }) {
 export function App() {
   const ws = useWorkspace();
   const section = SECTION[ws.route.page] ?? ws.route.page;
-  const scheduled = ws.state.posts.filter((p) => p.data.scheduledAt && p.data.status !== "published").length;
+  const scheduled = ws.summary?.counts.scheduled ?? 0;
   const navLinks = (className: string) =>
     NAV.map(([page, label, Icon]) => (
       <Link key={page} to={{ page } as Route} go={ws.go} className={className + (section === page ? " active" : "")} aria-current={section === page ? "page" : undefined}>
@@ -124,7 +124,7 @@ export function App() {
       {ws.productModal && (
         <ProductModal ws={ws} record={ws.productModal.record} brandId={ws.productModal.brandId} close={() => ws.setProductModal(null)} />
       )}
-      {ws.brandModal && <BrandModal ws={ws} record={ws.brandModal.record} close={() => ws.setBrandModal(null)} />}
+      {ws.brandModal && <BrandModal ws={ws} record={ws.brandModal.record} products={ws.brandModal.products ?? 0} close={() => ws.setBrandModal(null)} />}
     </div>
   );
 }

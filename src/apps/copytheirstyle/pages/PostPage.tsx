@@ -12,7 +12,9 @@ import {
   type Platform,
   type Post,
 } from "../../../../shared/copytheirstyle/model";
-import { api, type Route } from "../lib";
+import type { PostDetail } from "../../../../shared/copytheirstyle/views";
+import { api, qs, type Route } from "../lib";
+import { useView } from "../useView";
 import { blankCaption, CaptionEditor, type Caption } from "../components/CaptionEditor";
 import type { Workspace } from "../useWorkspace";
 import { PostImages } from "../components/PostImages";
@@ -50,22 +52,46 @@ const blankPost: Post = {
   warnings: [],
 };
 
-export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, { page: "post" }> }) {
+type PostRoute = Extract<Route, { page: "post" }>;
+
+/**
+ * Loads the post with its look and linked products (/details/posts/:id). A new post loads what it
+ * starts from instead: /details/posts/new?look=…&product=….
+ */
+export function PostPage({ ws, route }: { ws: Workspace; route: PostRoute }) {
   const isNew = route.id === "new";
-  const record = isNew ? undefined : ws.state.posts.find((p) => p.id === route.id);
+  const path = "/details/posts/" + (isNew ? "new" + qs({ look: route.lookId, product: route.productId }) : encodeURIComponent(route.id));
+  const view = useView<PostDetail>(ws, path);
+  if (view.loading) return <p className="cts-muted">Loading post…</p>;
+  if (view.error && !view.notFound && !view.data) return <p className="cts-muted">{view.error}</p>;
+  if (!view.data || view.notFound || (!isNew && !view.data.post))
+    return (
+      <section className="cts-card">
+        <Empty title={isNew ? "Look or product not found" : "Post not found"} action={<Link className="cts-btn secondary" to={{ page: "studio" }} go={ws.go}>Back to writing</Link>}>
+          It may have been deleted.
+        </Empty>
+      </section>
+    );
+  return <PostEditor ws={ws} route={route} detail={view.data} />;
+}
+
+function PostEditor({ ws, route, detail }: { ws: Workspace; route: PostRoute; detail: PostDetail }) {
+  const isNew = route.id === "new";
+  const record = detail.post ?? undefined;
+  const byId = new Map(detail.products.map((p) => [p.id, p]));
   const [data, setData] = useState<Post>(() => {
     if (record) return { ...blankPost, ...record.data };
-    const look = route.lookId ? ws.look(route.lookId) : undefined;
+    const look = detail.look ?? undefined;
     const productIds = look
-      ? [...new Set(look.data.pieces.map((p) => p.productId).filter((id) => !!ws.product(id)))]
-      : route.productId && ws.product(route.productId)
+      ? [...new Set(look.data.pieces.map((p) => p.productId).filter((id) => byId.has(id)))]
+      : route.productId && byId.has(route.productId)
         ? [route.productId]
         : [];
     // The chosen look images, then each linked product's card (or its thumbnail when it has no card).
     const lookImages = new Set((look?.data.generatedImages ?? []).map((g) => g.imageId));
     const chosen = (route.images ?? []).filter((id) => lookImages.has(id)).slice(0, MAX_LOOK_IMAGES_IN_POST);
     const productImages = productIds.map((id) => {
-      const product = ws.product(id)!.data;
+      const product = byId.get(id)!.data;
       return product.card?.imageId ?? product.imageId;
     });
     // Built directly, not with postSchema.parse: a new post starts with an empty title and caption,
@@ -97,18 +123,10 @@ export function PostPage({ ws, route }: { ws: Workspace; route: Extract<Route, {
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(0);
   const copy = useCopy(ws.setNotice, setError);
-  if (!isNew && !record)
-    return (
-      <section className="cts-card">
-        <Empty title="Post not found" action={<Link className="cts-btn secondary" to={{ page: "studio" }} go={ws.go}>Back to writing</Link>}>
-          It may have been deleted.
-        </Empty>
-      </section>
-    );
   const readOnly = record?.data.status === "published";
   const set = <K extends keyof Post>(key: K, value: Post[K]) => setData((d) => ({ ...d, [key]: value }));
-  const look = data.lookId ? ws.look(data.lookId) : undefined;
-  const linked = data.productIds.map((id) => ws.product(id)).filter((p) => !!p);
+  const look = data.lookId && detail.look?.id === data.lookId ? detail.look : undefined;
+  const linked = data.productIds.map((id) => byId.get(id)).filter((p) => !!p);
   const links = linked.map((p) => ({ name: p!.data.name, url: p!.data.affiliateUrl })).filter((l) => !!l.url);
   const hashtags = brandHashtags(data).join(" ");
   const ordered = platforms.filter((p) => chosen.includes(p));

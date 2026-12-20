@@ -5,21 +5,20 @@ import { LookTile } from "./LooksPage";
 import { PostRow } from "./StudioPage";
 
 export function OverviewPage({ ws }: { ws: Workspace }) {
-  const { state } = ws;
-  const upcoming = state.posts
-    .filter((p) => p.data.scheduledAt && p.data.status !== "published")
-    .sort((a, b) => a.data.scheduledAt!.localeCompare(b.data.scheduledAt!))
-    .slice(0, 5);
+  // The workspace loads /summary (counts, next posts, recent looks) and reloads it after changes.
+  const summary = ws.summary;
+  if (!summary) return <p className="cts-muted">Loading…</p>;
+  const { counts, upcoming, recentLooks } = summary;
   const stats = [
-    [state.looks.length, "Looks", Sparkles, "looks"],
-    [state.products.length, "Products", Package, "products"],
-    [state.posts.filter((p) => p.data.status === "draft").length, "Drafts", PenLine, "studio"],
-    [upcoming.length, "Scheduled", CalendarDays, "calendar"],
+    [counts.looks, "Looks", Sparkles, "looks"],
+    [counts.products, "Products", Package, "products"],
+    [counts.drafts, "Drafts", PenLine, "studio"],
+    [counts.scheduled, "Scheduled", CalendarDays, "calendar"],
   ] as const;
   const steps = [
-    [state.products.length > 0, "Add products from TikTok Shop, Shopee or another marketplace"],
-    [state.looks.length > 0, "Save a look to copy and link its pieces"],
-    [state.posts.length > 0, "Write posts for X, Threads, Facebook, Pinterest and TikTok"],
+    [counts.products > 0, "Add products from TikTok Shop, Shopee or another marketplace"],
+    [counts.looks > 0, "Save a look to copy and link its pieces"],
+    [counts.posts > 0, "Write posts for X, Threads, Facebook, Pinterest and TikTok"],
   ] as const;
   return (
     <>
@@ -59,7 +58,7 @@ export function OverviewPage({ ws }: { ws: Workspace }) {
           </ol>
         </section>
       )}
-      {state.looks.length > 0 && (
+      {recentLooks.length > 0 && (
         <>
           <div className="cts-section-head">
             <h2>Recent looks</h2>
@@ -68,8 +67,8 @@ export function OverviewPage({ ws }: { ws: Workspace }) {
             </Link>
           </div>
           <div className="cts-tiles">
-            {state.looks.slice(0, 3).map((l) => (
-              <LookTile key={l.id} ws={ws} id={l.id} />
+            {recentLooks.map((l) => (
+              <LookTile key={l.id} ws={ws} look={l} />
             ))}
           </div>
         </>

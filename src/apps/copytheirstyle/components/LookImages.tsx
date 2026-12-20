@@ -6,11 +6,15 @@ import { dateTime, imageUrl } from "../lib";
 import type { Workspace } from "../useWorkspace";
 import { Thumb } from "./ui";
 
+/** What the generator shows of a linked product. */
+export type PieceProduct = { id: string; name: string; variant: string; imageId: string | null; price: number | null };
+
 export function LookImages({
   ws,
   record,
   data,
   dirty,
+  product,
   onGenerated,
   onRemove,
 }: {
@@ -18,13 +22,15 @@ export function LookImages({
   record: RecordItem<Look>;
   data: Look;
   dirty: boolean;
+  /** A linked product by ID (from the look's detail response). */
+  product: (id: string) => PieceProduct | undefined;
   onGenerated: (look: RecordItem<Look>) => void;
   onRemove: (imageId: string) => void;
 }) {
   const products = [...new Set(data.pieces.map((p) => p.productId).filter(Boolean))]
-    .map((id) => ws.product(id))
-    .filter((p) => !!p);
-  const withPhoto = products.filter((p) => p.data.imageId).map((p) => p.id);
+    .map(product)
+    .filter((p): p is PieceProduct => !!p);
+  const withPhoto = products.filter((p) => p.imageId).map((p) => p.id);
   const [chosen, setChosen] = useState<string[] | null>(null);
   const selected = (chosen ?? withPhoto).filter((id) => withPhoto.includes(id));
   const [generating, setGenerating] = useState(false);
@@ -65,12 +71,12 @@ export function LookImages({
           {products.map((p) => (
             <li key={p.id}>
               <label className="cts-check">
-                <input type="checkbox" checked={selected.includes(p.id)} disabled={!p.data.imageId || generating} onChange={() => toggle(p.id)} />
-                <Thumb imageId={p.data.imageId} label={p.data.name} size="sm" />
+                <input type="checkbox" checked={selected.includes(p.id)} disabled={!p.imageId || generating} onChange={() => toggle(p.id)} />
+                <Thumb imageId={p.imageId} label={p.name} size="sm" />
                 <span>
-                  {p.data.name}
-                  {p.data.variant ? ` (${p.data.variant})` : ""}
-                  {!p.data.imageId && <span className="cts-muted"> · no photo</span>}
+                  {p.name}
+                  {p.variant ? ` (${p.variant})` : ""}
+                  {!p.imageId && <span className="cts-muted"> · no photo</span>}
                 </span>
               </label>
             </li>

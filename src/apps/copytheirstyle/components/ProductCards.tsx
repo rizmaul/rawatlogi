@@ -3,34 +3,51 @@
 import { Download, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Product, RecordItem } from "../../../../shared/copytheirstyle/model";
-import { imageUrl } from "../lib";
+import { api, imageUrl, qs } from "../lib";
 import { cardStatus, saveProductCard } from "../productCard";
 import type { Workspace } from "../useWorkspace";
 
 /**
- * Draws a card for every product with a photo whose card is missing or out of date, one at a time.
- * Covers products added in the form, by the LLM over MCP, or by import: their cards appear the next
- * time the dashboard is open. Each product version is tried once, so a failure cannot loop.
+ * Draws missing or out-of-date product cards, one at a time, in the background. It asks the server
+ * for products with a photo and no card (/product-cards/missing, a few at a time), and checks the
+ * products the open page hands it (ws.drawCards), which also catches out-of-date cards. Covers products
+ * added in the form, by the LLM over MCP, or by import. Each product version is tried once, so a
+ * failure cannot loop.
  */
 export function ProductCardSync({ ws }: { ws: Workspace }) {
   const tried = useRef(new Set<string>());
+  const failed = useRef(new Set<string>());
   const running = useRef(false);
+  // Ask for the next few products without a card when the dashboard opens and after each change.
   useEffect(() => {
-    if (running.current || ws.loading || !ws.online) return;
+    if (ws.loading || !ws.online) return;
+    let live = true;
+    api<RecordItem<Product>[]>("/product-cards/missing" + qs({ limit: 5, exclude: [...failed.current].slice(-200).join(",") }))
+      .then((records) => live && ws.drawCards(records))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [ws.version, ws.loading, ws.online]);
+  useEffect(() => {
+    if (running.current || !ws.cardQueue.length) return;
     const editing = ws.productModal?.record?.id;
-    const todo = ws.state.products.filter((p) => {
+    const todo = ws.cardQueue.filter((p) => {
       const status = cardStatus(p.data, ws.brandName(p));
       return (status === "missing" || status === "stale") && p.id !== editing && !tried.current.has(p.id + ":" + p.version);
     });
+    ws.setCardQueue([]);
     if (!todo.length) return;
     running.current = true;
     (async () => {
       let drawn = 0;
       for (const p of todo) {
+        if (tried.current.has(p.id + ":" + p.version)) continue;
         tried.current.add(p.id + ":" + p.version);
         try {
           if (await saveProductCard(p, ws.brandName(p))) drawn++;
         } catch (e) {
+          failed.current.add(p.id);
           console.warn(`Product card for ${p.id} failed:`, (e as Error).message);
         }
       }
@@ -40,7 +57,7 @@ export function ProductCardSync({ ws }: { ws: Workspace }) {
         await ws.refresh();
       }
     })();
-  }, [ws.state, ws.loading, ws.online, ws.productModal]);
+  }, [ws.cardQueue, ws.productModal]);
   return null;
 }
 

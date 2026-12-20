@@ -1,11 +1,14 @@
 import { ArrowDown, ArrowUp, Check, PenLine, Plus, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { aestheticKeys, aesthetics, matchLevels } from "../../../../shared/copytheirstyle/brand";
-import { lookSchema, type Look, type Piece } from "../../../../shared/copytheirstyle/model";
+import { lookSchema, type Look, type Piece, type Product, type RecordItem } from "../../../../shared/copytheirstyle/model";
+import type { LookDetail } from "../../../../shared/copytheirstyle/views";
+import { useView } from "../useView";
+import { ProductPicker } from "../components/ProductPicker";
 import { rupiah } from "../lib";
 import type { Workspace } from "../useWorkspace";
 import { DeleteButton } from "../components/Selection";
-import { LookImages } from "../components/LookImages";
+import { LookImages, type PieceProduct } from "../components/LookImages";
 import { CreatePostModal } from "../components/CreatePostModal";
 import { AskLLM, Empty, Field, ImagePicker, Link, PlatformBadge, StatusTag, Tag, Thumb } from "../components/ui";
 import { PagedList } from "../components/Pager";
@@ -26,20 +29,42 @@ const blankLook: Look = {
 const normalize = (look?: Look): Look => (look ? { ...blankLook, ...look } : blankLook);
 const blankPiece: Piece = { piece: "", productId: "", match: "similar", note: "" };
 
+const lean = (p: RecordItem<Product>): PieceProduct => ({
+  id: p.id,
+  name: p.data.name,
+  variant: p.data.variant ?? "",
+  imageId: p.data.imageId,
+  price: p.data.price,
+});
+
+/** Loads the look with its linked products and posts (/details/looks/:id), then shows the editor. */
 export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
-  const record = id === "new" ? undefined : ws.look(id);
+  const view = useView<LookDetail>(ws, id === "new" ? null : "/details/looks/" + encodeURIComponent(id));
+  if (id !== "new") {
+    if (view.loading) return <p className="cts-muted">Loading look…</p>;
+    if (view.error && !view.notFound && !view.data) return <p className="cts-muted">{view.error}</p>;
+    if (!view.data || view.notFound)
+      return (
+        <section className="cts-card">
+          <Empty title="Look not found" action={<Link className="cts-btn secondary" to={{ page: "looks" }} go={ws.go}>Back to looks</Link>}>
+            It may have been deleted.
+          </Empty>
+        </section>
+      );
+  }
+  return <LookEditor ws={ws} detail={id === "new" ? undefined : view.data} />;
+}
+
+function LookEditor({ ws, detail }: { ws: Workspace; detail?: LookDetail }) {
+  const record = detail?.look;
   const [data, setData] = useState<Look>(normalize(record?.data));
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [creatingPost, setCreatingPost] = useState(false);
-  if (id !== "new" && !record)
-    return (
-      <section className="cts-card">
-        <Empty title="Look not found" action={<Link className="cts-btn secondary" to={{ page: "looks" }} go={ws.go}>Back to looks</Link>}>
-          It may have been deleted.
-        </Empty>
-      </section>
-    );
+  // Products this editor knows about: the saved links, plus any picked since.
+  const [picked, setPicked] = useState<Record<string, PieceProduct>>({});
+  const known = useMemo(() => ({ ...picked, ...Object.fromEntries((detail?.products ?? []).map((p) => [p.id, lean(p)])) }), [picked, detail]);
+  const product = (id: string): PieceProduct | undefined => (id ? known[id] : undefined);
   const set = <K extends keyof Look>(key: K, value: Look[K]) => setData((d) => ({ ...d, [key]: value }));
   const setPiece = (i: number, change: Partial<Piece>) => set("pieces", data.pieces.map((p, j) => (j === i ? { ...p, ...change } : p)));
   const movePiece = (i: number, by: number) => {
@@ -48,7 +73,7 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
     set("pieces", next);
   };
   const dirty = JSON.stringify(data) !== JSON.stringify(normalize(record?.data));
-  const total = data.pieces.reduce((sum, p) => sum + (ws.product(p.productId)?.data.price ?? 0), 0);
+  const total = data.pieces.reduce((sum, p) => sum + (product(p.productId)?.price ?? 0), 0);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
@@ -61,7 +86,7 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
       setError((err as Error).message);
     }
   }
-  const posts = record ? ws.state.posts.filter((p) => p.data.lookId === record.id) : [];
+  const posts = detail?.posts ?? [];
   return (
     <form onSubmit={submit}>
       <div className="cts-page-head">
@@ -162,11 +187,11 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
           {data.pieces.length === 0 && <p className="cts-muted">List each piece (top, bottom, shoes, bag, accessories) and link the product that recreates it.</p>}
           <ol className="cts-pieces">
             {data.pieces.map((piece, i) => {
-              const product = ws.product(piece.productId);
+              const linked = product(piece.productId);
               return (
                 <li key={i} className="cts-piece">
                   <div className="cts-piece-head">
-                    <Thumb imageId={product?.data.imageId ?? null} label={piece.piece || "?"} size="sm" />
+                    <Thumb imageId={linked?.imageId ?? null} label={piece.piece || "?"} size="sm" />
                     <input aria-label={`Piece ${i + 1}`} value={piece.piece} onChange={(e) => setPiece(i, { piece: e.target.value })} placeholder="e.g. Cream cable-knit sweater" />
                     <button type="button" className="cts-icon-btn" aria-label="Move up" disabled={i === 0} onClick={() => movePiece(i, -1)}>
                       <ArrowUp size={14} />
@@ -180,15 +205,15 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
                   </div>
                   <div className="cts-grid2">
                     <Field label="Product">
-                      <select value={piece.productId} onChange={(e) => setPiece(i, { productId: e.target.value })}>
-                        <option value="">No product yet</option>
-                        {ws.state.products.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.data.name}
-                            {p.data.variant ? ` (${p.data.variant})` : ""}
-                          </option>
-                        ))}
-                      </select>
+                      <ProductPicker
+                        ws={ws}
+                        label={`Product for piece ${i + 1}`}
+                        current={linked ? linked.name + (linked.variant ? ` (${linked.variant})` : "") : piece.productId ? "Linked product" : ""}
+                        onPick={(o) => {
+                          if (o) setPicked((m) => ({ ...m, [o.id]: { id: o.id, name: o.name, variant: o.variant, imageId: o.imageId, price: o.price } }));
+                          setPiece(i, { productId: o?.id ?? "" });
+                        }}
+                      />
                     </Field>
                     <Field label="Match">
                       <select value={piece.match} onChange={(e) => setPiece(i, { match: e.target.value as Piece["match"] })}>
@@ -220,15 +245,15 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
               <PagedList
                 items={posts}
                 label="posts"
-                searchText={(p) => [p.data.title, p.data.platform, p.data.status, ...p.data.segments]}
+                searchText={(p) => [p.title, p.platform, p.status, p.firstSegment]}
                 empty={<p className="cts-muted">No posts yet. Ask your LLM to write them, or write one yourself in Posts.</p>}
                 render={(p) => (
                   <li key={p.id} className="cts-row-inline">
-                    <PlatformBadge platform={p.data.platform} />
+                    <PlatformBadge platform={p.platform} />
                     <Link to={{ page: "post", id: p.id }} go={ws.go}>
-                      {p.data.title}
+                      {p.title}
                     </Link>
-                    <StatusTag status={p.data.status} />
+                    <StatusTag status={p.status} />
                   </li>
                 )}
               />
@@ -242,11 +267,12 @@ export function LookPage({ ws, id }: { ws: Workspace; id: string }) {
           record={record}
           data={data}
           dirty={dirty}
+          product={product}
           onGenerated={(look) => setData(normalize(look.data))}
           onRemove={(imageId) => set("generatedImages", data.generatedImages.filter((g) => g.imageId !== imageId))}
         />
       )}
-      {creatingPost && record && <CreatePostModal ws={ws} look={record} close={() => setCreatingPost(false)} />}
+      {creatingPost && record && <CreatePostModal ws={ws} look={record} products={detail?.products ?? []} close={() => setCreatingPost(false)} />}
     </form>
   );
 }

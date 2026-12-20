@@ -2,17 +2,15 @@
 // followed by each linked product's card (or its thumbnail when it has no card yet).
 import { Check, X } from "lucide-react";
 import { useState } from "react";
-import { MAX_LOOK_IMAGES_IN_POST, type Look, type RecordItem } from "../../../../shared/copytheirstyle/model";
+import { MAX_LOOK_IMAGES_IN_POST, type Look, type Product, type RecordItem } from "../../../../shared/copytheirstyle/model";
 import { imageUrl } from "../lib";
 import type { Workspace } from "../useWorkspace";
 import { Thumb } from "./ui";
 
-export function CreatePostModal({ ws, look, close }: { ws: Workspace; look: RecordItem<Look>; close: () => void }) {
+/** `products` are the look's linked products, as /details/looks/:id returns them. */
+export function CreatePostModal({ ws, look, products, close }: { ws: Workspace; look: RecordItem<Look>; products: RecordItem<Product>[]; close: () => void }) {
   const images = look.data.generatedImages ?? [];
   const [chosen, setChosen] = useState<string[]>([]);
-  const products = [...new Set(look.data.pieces.map((p) => p.productId).filter(Boolean))]
-    .map((id) => ws.product(id))
-    .filter((p) => !!p);
   const full = chosen.length >= MAX_LOOK_IMAGES_IN_POST;
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : full ? c : [...c, id]));
   return (

@@ -47,7 +47,7 @@ export function ProductModal({ ws, record, brandId, close }: { ws: Workspace; re
       if (newBrand !== null) {
         const name = newBrand.trim();
         if (!name) return setError("Type the new brand's name, or pick an existing brand.");
-        const existing = ws.state.brands.find((b) => b.data.name.toLowerCase() === name.toLowerCase());
+        const existing = ws.brands.find((b) => b.data.name.toLowerCase() === name.toLowerCase());
         parsed.data.brandId = existing ? existing.id : (await ws.saveBrand({ ...blankBrand, name })).id;
         set("brandId", parsed.data.brandId);
         setNewBrand(null);
@@ -130,7 +130,7 @@ export function ProductModal({ ws, record, brandId, close }: { ws: Workspace; re
                     onChange={(e) => (e.target.value === NEW_BRAND ? setNewBrand("") : set("brandId", e.target.value))}
                   >
                     <option value="">No brand</option>
-                    {ws.state.brands.map((b) => (
+                    {ws.brands.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.data.name}
                       </option>

@@ -1,7 +1,7 @@
 // Delete controls: a Delete button for detail pages, and Select mode for lists, where rows are
 // ticked (across pages and filters) and deleted together through POST /api/delete.
 import { CheckSquare, Trash2, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { DeleteKind, Workspace } from "../useWorkspace";
 
 const nouns: Record<DeleteKind, [string, string]> = {
@@ -39,15 +39,9 @@ export function DeleteButton({ ws, kind, id, name, done, disabled, title }: {
 }
 
 /** Ticked rows of one list. Ticks survive paging and filtering; deleted rows drop out. */
-export function useSelection(allIds: string[]) {
+export function useSelection() {
   const [on, setOn] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const key = allIds.join(",");
-  useEffect(() => {
-    const present = new Set(allIds);
-    setPicked((s) => (Array.from(s).every((id) => present.has(id)) ? s : new Set(Array.from(s).filter((id) => present.has(id)))));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
   const toggle = (id: string) =>
     setPicked((s) => {
       const next = new Set(s);
@@ -98,6 +92,7 @@ export function SelectionBar({ ws, selection, kind, shownIds }: { ws: Workspace;
         onClick={async () => {
           const result = await ws.bulkDelete(Array.from(selection.picked, (id) => ({ kind, id }))).catch(() => null);
           if (result && !result.refused.length) selection.stop();
+          else if (result) selection.set(result.refused.map((r) => r.id));
         }}
       >
         <Trash2 size={15} /> Delete selected{n ? ` (${n})` : ""}

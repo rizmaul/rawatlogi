@@ -20,6 +20,7 @@ export type { StyleEnv } from "./db";
 import { registerDraftRoutes } from "./drafts";
 import { deleteBrand, registerBrandRoutes } from "./brands";
 import { registerMcp } from "./mcp";
+import { registerViewRoutes } from "./views";
 import { generateImages, generateJson } from "./gemini";
 import { captionPrompt, captionSchema } from "../../shared/copytheirstyle/captionPrompt";
 import { writingContractIssues } from "../../shared/copytheirstyle/writing";
@@ -333,6 +334,7 @@ app.post("/api/captions", async (c) => {
   });
 });
 
+// The whole workspace in one response. Only the MCP server reads it; the dashboard uses ./views.ts.
 app.get("/api/state", async (c) => {
   const [brands, products, looks, posts] = await Promise.all([
     listBrands(c.env.DB),
@@ -517,6 +519,7 @@ app.post("/api/delete", async (c) => {
 });
 
 registerDraftRoutes(app);
+registerViewRoutes(app);
 registerBrandRoutes(app, { requireImage, cleanupImages, reopenPosts });
 app.all("/api/*", (c) => c.json({ error: "Endpoint not found" }, 404));
 registerMcp(app);

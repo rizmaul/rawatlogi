@@ -1,4 +1,5 @@
-// Client-side search and pagination for every Copy Their Style list and table.
+// Search and pagination for Copy Their Style lists. Tables page on the server (useServerPaged);
+// short related lists on detail pages page in the browser (usePaged, PagedList).
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -29,7 +30,31 @@ export function usePaged<T>(items: T[], pageSize: number, resetKey: unknown = ""
     setPage,
   };
 }
-type Paged = ReturnType<typeof usePaged<unknown>>;
+type Paged = Omit<ReturnType<typeof usePaged<unknown>>, "items">;
+
+/**
+ * Page state for a table the server pages: pass the total from the last response. Changing
+ * `resetKey` (search text, filters) returns to page 1. Feed `current` and `pageSize` to the request.
+ */
+export function useServerPaged(total: number, pageSize: number, resetKey: unknown = "") {
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [resetKey]);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.max(1, page);
+  // A delete can leave the last page empty: step back once the new total is known.
+  useEffect(() => {
+    if (total > 0 && page > pages) setPage(pages);
+  }, [total, page, pages]);
+  return {
+    current,
+    total: pages,
+    count: total,
+    pageSize,
+    first: total ? (current - 1) * pageSize + 1 : 0,
+    last: Math.min(current * pageSize, total),
+    setPage,
+  };
+}
 
 /** Page controls; hidden when everything fits on one page. */
 export function Pagination({ paged, label }: { paged: Paged; label: string }) {

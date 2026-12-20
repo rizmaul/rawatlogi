@@ -1,16 +1,23 @@
 // API client, routes and formatters for Copy Their Style. Talks only to /api/copytheirstyle.
-import type { Brand, Look, Post, Product, RecordItem } from "../../../shared/copytheirstyle/model";
 
 export const API_BASE = "/api/copytheirstyle";
 export const BASE_PATH = "/copytheirstyle";
 
-export type State = {
-  brands: RecordItem<Brand>[];
-  products: RecordItem<Product>[];
-  looks: RecordItem<Look>[];
-  posts: RecordItem<Post>[];
-};
-export const emptyState: State = { brands: [], products: [], looks: [], posts: [] };
+/** An API error with its HTTP status (404 = the record does not exist). */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+/** "?a=1&b=2" from the non-empty values, or "". */
+export function qs(params: Record<string, string | number | null | undefined>) {
+  const s = new URLSearchParams(
+    Object.entries(params)
+      .filter(([, v]) => v !== "" && v !== null && v !== undefined)
+      .map(([k, v]) => [k, String(v)]),
+  ).toString();
+  return s ? "?" + s : "";
+}
 
 export async function api<T = any>(path: string, body?: unknown, method?: string): Promise<T> {
   const r = await fetch(API_BASE + path, {
@@ -19,7 +26,7 @@ export async function api<T = any>(path: string, body?: unknown, method?: string
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const value: any = await r.json().catch(() => ({ error: "The API returned an invalid response" }));
-  if (!r.ok) throw new Error(value.error || "Request failed");
+  if (!r.ok) throw new ApiError(value.error || "Request failed", r.status);
   return value as T;
 }
 export async function uploadImage(file: File): Promise<string> {

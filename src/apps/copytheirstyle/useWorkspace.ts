@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Brand, Product, RecordItem } from "../../../shared/copytheirstyle/model";
-import { api, emptyState, href, parseRoute, type Route, type State } from "./lib";
+import type { Summary } from "../../../shared/copytheirstyle/views";
+import { api, href, parseRoute, type Route } from "./lib";
 
 const TITLES: Record<Route["page"], string> = {
   overview: "Studio",
@@ -20,18 +21,26 @@ const TITLES: Record<Route["page"], string> = {
 export function useWorkspace() {
   const read = () => parseRoute(window.location.pathname, window.location.search);
   const [route, setRoute] = useState<Route>(read);
-  const [state, setState] = useState<State>(emptyState);
+  // Pages load their own data (see useView). The workspace keeps only the brand list, which is small
+  // and used for names and pickers everywhere, and the summary counts for the navigation.
+  const [brands, setBrands] = useState<RecordItem<Brand>[]>([]);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  // Bumped after every change and on Refresh; every open view reloads when it changes.
+  const [version, setVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [online, setOnline] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [productModal, setProductModal] = useState<{ record?: RecordItem<Product>; brandId?: string } | null>(null);
-  const [brandModal, setBrandModal] = useState<{ record?: RecordItem<Brand> } | null>(null);
+  const [brandModal, setBrandModal] = useState<{ record?: RecordItem<Brand>; products?: number } | null>(null);
 
   async function refresh() {
+    setVersion((v) => v + 1);
     try {
-      setState(await api<State>("/state"));
+      const [nextBrands, nextSummary] = await Promise.all([api<RecordItem<Brand>[]>("/brands"), api<Summary>("/summary")]);
+      setBrands(nextBrands);
+      setSummary(nextSummary);
       setOnline(true);
     } catch (e) {
       setOnline(false);
@@ -40,7 +49,7 @@ export function useWorkspace() {
       setLoading(false);
     }
   }
-  // Load once on open; after that the state reloads only after a change or when Refresh is pressed.
+  // Load once on open; after that data reloads only after a change or when Refresh is pressed.
   useEffect(() => {
     refresh();
     const pop = () => setRoute(read());
@@ -62,7 +71,7 @@ export function useWorkspace() {
     setRoute(read());
     window.scrollTo({ top: 0, behavior: "instant" });
   }
-  /** Run an API call that changes data, then reload the state. Errors show in the banner and are re-thrown. */
+  /** Run an API call that changes data, then reload the open views. Errors show in the banner and are re-thrown. */
   async function mutate<T = any>(path: string, body?: unknown, method?: string): Promise<T> {
     setBusy(true);
     setError("");
@@ -129,16 +138,19 @@ export function useWorkspace() {
     setNotice("Brand deleted");
     return true;
   }
-  const product = (id: string) => state.products.find((p) => p.id === id);
-  const brand = (id: string) => (id ? state.brands.find((b) => b.id === id) : undefined);
+  // Products whose card the background pass (ProductCardSync) should check and draw if needed.
+  const [cardQueue, setCardQueue] = useState<RecordItem<Product>[]>([]);
+  const drawCards = (records: RecordItem<Product>[]) => records.length && setCardQueue((q) => [...q, ...records]);
+  const brand = (id: string) => (id ? brands.find((b) => b.id === id) : undefined);
   /** The brand name of a product, or "" when none is linked. */
   const brandName = (p: RecordItem<Product> | Product) => brand(("data" in p ? p.data : p).brandId)?.data.name ?? "";
-  const look = (id: string) => state.looks.find((l) => l.id === id);
 
   return {
     route,
     go,
-    state,
+    brands,
+    summary,
+    version,
     loading,
     online,
     error,
@@ -151,12 +163,13 @@ export function useWorkspace() {
     save,
     remove,
     bulkDelete,
-    product,
-    look,
     brand,
     brandName,
     saveBrand,
     removeBrand,
+    cardQueue,
+    setCardQueue,
+    drawCards,
     productModal,
     setProductModal,
     brandModal,

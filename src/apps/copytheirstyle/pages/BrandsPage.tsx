@@ -1,20 +1,14 @@
 import { ExternalLink, Pencil, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
-import { brandOrigins, marketplaces, priceTiers, type Brand, type RecordItem } from "../../../../shared/copytheirstyle/model";
-import { rupiah } from "../lib";
+import { useEffect, useState } from "react";
+import { brandOrigins, marketplaces, priceTiers, type Brand } from "../../../../shared/copytheirstyle/model";
+import type { BrandDetail, BrandTable, ProductTable } from "../../../../shared/copytheirstyle/views";
+import { qs, rupiah } from "../lib";
+import { useDebounced, useView } from "../useView";
 import type { Workspace } from "../useWorkspace";
 import { Empty, Link, Tag, Thumb } from "../components/ui";
-import { matchesQuery, PagedList, Pagination, SearchInput, usePaged } from "../components/Pager";
+import { PagedList, Pagination, SearchInput, useServerPaged } from "../components/Pager";
 import { DeleteButton, SelectionBar, SelectToggle, useSelection } from "../components/Selection";
 
-/** Products and looks that a brand reaches through its products. */
-function brandUsage(ws: Workspace, brandId: string) {
-  const products = ws.state.products.filter((p) => p.data.brandId === brandId);
-  const ids = new Set(products.map((p) => p.id));
-  const looks = ws.state.looks.filter((l) => l.data.pieces.some((x) => ids.has(x.productId)));
-  const prices = products.map((p) => p.data.price).filter((v): v is number => v !== null);
-  return { products, looks, minPrice: prices.length ? Math.min(...prices) : null, maxPrice: prices.length ? Math.max(...prices) : null };
-}
 const priceRange = (min: number | null, max: number | null) =>
   min === null ? "–" : min === max ? rupiah(min) : `${rupiah(min)} – ${rupiah(max)}`;
 const instagramUrl = (h: string) => `https://www.instagram.com/${encodeURIComponent(h)}/`;
@@ -39,23 +33,20 @@ function BrandLinks({ data }: { data: Brand }) {
   );
 }
 
+const PAGE_SIZE = 15;
+
 export function BrandsPage({ ws }: { ws: Workspace }) {
   const [query, setQuery] = useState("");
   const [origin, setOrigin] = useState("");
-  const rows = useMemo(
-    () =>
-      ws.state.brands
-        .filter(
-          (b) =>
-            (!origin || b.data.origin === origin) &&
-            matchesQuery(query, [b.data.name, b.data.instagram, b.data.tiktok, b.data.description, b.data.priceTier ? priceTiers[b.data.priceTier] : ""]),
-        )
-        .map((b) => ({ brand: b, ...brandUsage(ws, b.id) })),
-    [ws.state, query, origin],
-  );
-  const paged = usePaged(rows, 15, `${query}|${origin}`);
-  const selection = useSelection(ws.state.brands.map((b) => b.id));
-  const unbranded = ws.state.products.filter((p) => !p.data.brandId).length;
+  const q = useDebounced(query);
+  const [total, setTotal] = useState(0);
+  const paged = useServerPaged(total, PAGE_SIZE, `${q}|${origin}`);
+  const view = useView<BrandTable>(ws, "/tables/brands" + qs({ q, origin, page: paged.current, pageSize: PAGE_SIZE }));
+  const table = view.data;
+  useEffect(() => setTotal(table?.total ?? 0), [table?.total]);
+  const rows = table?.items ?? [];
+  const selection = useSelection();
+  const unbranded = table?.unbranded ?? 0;
   return (
     <>
       <div className="cts-page-head">
@@ -78,10 +69,12 @@ export function BrandsPage({ ws }: { ws: Workspace }) {
           ))}
         </div>
         <span className="cts-spacer" />
-        {ws.state.brands.length > 0 && <SelectToggle selection={selection} />}
+        {!!table?.all && <SelectToggle selection={selection} />}
       </div>
-      <SelectionBar ws={ws} selection={selection} kind="brand" shownIds={rows.map((r) => r.brand.id)} />
-      {rows.length ? (
+      <SelectionBar ws={ws} selection={selection} kind="brand" shownIds={rows.map((r) => r.id)} />
+      {!table ? (
+        <p className="cts-muted">{view.error ?? "Loading brands…"}</p>
+      ) : rows.length ? (
         <section className="cts-card cts-table-card">
           <div className="cts-table-wrap">
             <table className="cts-table cts-brand-table">
@@ -101,7 +94,7 @@ export function BrandsPage({ ws }: { ws: Workspace }) {
                 </tr>
               </thead>
               <tbody>
-                {paged.items.map(({ brand: b, products, looks, minPrice, maxPrice }) => (
+                {rows.map(({ products, looks, minPrice, maxPrice, ...b }) => (
                   <tr
                     key={b.id}
                     className={selection.on && selection.has(b.id) ? "on" : undefined}
@@ -135,8 +128,8 @@ export function BrandsPage({ ws }: { ws: Workspace }) {
                     </th>
                     <td>{b.data.origin ? brandOrigins[b.data.origin] : <span className="cts-muted">–</span>}</td>
                     <td>{b.data.priceTier ? <Tag tone="sage">{priceTiers[b.data.priceTier]}</Tag> : <span className="cts-muted">–</span>}</td>
-                    <td className="num">{products.length}</td>
-                    <td className="num cts-hide-sm">{looks.length}</td>
+                    <td className="num">{products}</td>
+                    <td className="num cts-hide-sm">{looks}</td>
                     <td className="cts-hide-sm">{priceRange(minPrice, maxPrice)}</td>
                   </tr>
                 ))}
@@ -148,16 +141,16 @@ export function BrandsPage({ ws }: { ws: Workspace }) {
       ) : (
         <section className="cts-card">
           <Empty
-            title={ws.state.brands.length ? "No matching brands" : "No brands yet"}
+            title={table.all ? "No matching brands" : "No brands yet"}
             action={
-              !ws.state.brands.length && (
+              !table.all && (
                 <button className="cts-btn secondary" onClick={() => ws.setBrandModal({})}>
                   <Plus size={15} /> Add your first brand
                 </button>
               )
             }
           >
-            {ws.state.brands.length ? "Try another search or origin." : "Add the brands you promote, then link each product to its brand."}
+            {table.all ? "Try another search or origin." : "Add the brands you promote, then link each product to its brand."}
           </Empty>
         </section>
       )}
@@ -174,14 +167,20 @@ export function BrandsPage({ ws }: { ws: Workspace }) {
   );
 }
 
+const BRAND_PAGE_SIZE = 10;
+
 export function BrandPage({ ws, id }: { ws: Workspace; id: string }) {
-  const b = ws.brand(id);
+  const view = useView<BrandDetail>(ws, "/details/brands/" + encodeURIComponent(id));
   const [query, setQuery] = useState("");
-  const allProducts = ws.state.products.filter((p) => p.data.brandId === id);
-  const productRows = allProducts.filter((p) =>
-    matchesQuery(query, [p.data.name, p.data.variant, p.data.category, p.data.colors, marketplaces[p.data.marketplace]]),
-  );
-  const productPage = usePaged(productRows, 10, `${id}|${query}`);
+  const q = useDebounced(query);
+  const [total, setTotal] = useState(0);
+  const productPage = useServerPaged(total, BRAND_PAGE_SIZE, `${id}|${q}`);
+  const productView = useView<ProductTable>(ws, "/tables/products" + qs({ brand: id, q, page: productPage.current, pageSize: BRAND_PAGE_SIZE }));
+  useEffect(() => setTotal(productView.data?.total ?? 0), [productView.data?.total]);
+  const productRows = productView.data?.items ?? [];
+  if (view.loading) return <p className="cts-muted">Loading brand…</p>;
+  if (view.error && !view.notFound) return <p className="cts-muted">{view.error}</p>;
+  const b = view.data?.brand;
   if (!b)
     return (
       <section className="cts-card">
@@ -191,7 +190,7 @@ export function BrandPage({ ws, id }: { ws: Workspace; id: string }) {
       </section>
     );
   const d = b.data;
-  const { products, looks, minPrice, maxPrice } = brandUsage(ws, id);
+  const { products, looks, minPrice, maxPrice } = view.data!;
   const facts: [string, string][] = [
     ["Origin", d.origin ? brandOrigins[d.origin] : ""],
     ["Price tier", d.priceTier ? priceTiers[d.priceTier] : ""],
@@ -208,12 +207,12 @@ export function BrandPage({ ws, id }: { ws: Workspace; id: string }) {
             <p className="cts-eyebrow">Brand</p>
             <h1>{d.name}</h1>
             <p className="cts-muted">
-              {products.length} product{products.length === 1 ? "" : "s"} · {looks.length} look{looks.length === 1 ? "" : "s"}
+              {products} product{products === 1 ? "" : "s"} · {looks.length} look{looks.length === 1 ? "" : "s"}
             </p>
           </div>
         </div>
         <div className="cts-actions">
-          <button className="cts-btn secondary" onClick={() => ws.setBrandModal({ record: b })}>
+          <button className="cts-btn secondary" onClick={() => ws.setBrandModal({ record: b, products })}>
             <Pencil size={15} /> Edit
           </button>
           <DeleteButton
@@ -222,8 +221,8 @@ export function BrandPage({ ws, id }: { ws: Workspace; id: string }) {
             id={id}
             name={d.name}
             done={() => ws.go({ page: "brands" })}
-            disabled={products.length > 0}
-            title={products.length ? "Move or delete this brand's products first" : undefined}
+            disabled={products > 0}
+            title={products ? "Move or delete this brand's products first" : undefined}
           />
           <button className="cts-btn primary" onClick={() => ws.setProductModal({ brandId: id })}>
             <Plus size={15} /> Add product
@@ -259,20 +258,14 @@ export function BrandPage({ ws, id }: { ws: Workspace; id: string }) {
           <PagedList
             items={looks}
             label="looks"
-            searchText={(l) => [l.data.title, l.data.inspiration, ...l.data.pieces.map((x) => x.piece)]}
+            searchText={(l) => [l.title, l.inspiration, ...l.pieces]}
             empty={<p className="cts-muted">None of its products are in a look yet.</p>}
             render={(l) => (
               <li key={l.id}>
                 <Link to={{ page: "look", id: l.id }} go={ws.go}>
-                  {l.data.title}
+                  {l.title}
                 </Link>{" "}
-                <span className="cts-muted">
-                  ·{" "}
-                  {l.data.pieces
-                    .filter((x) => products.some((p) => p.id === x.productId))
-                    .map((x) => x.piece)
-                    .join(", ")}
-                </span>
+                <span className="cts-muted">· {l.pieces.join(", ")}</span>
               </li>
             )}
           />
@@ -280,7 +273,7 @@ export function BrandPage({ ws, id }: { ws: Workspace; id: string }) {
       </div>
       <div className="cts-toolbar cts-gap">
         <h2>Products</h2>
-        {allProducts.length > 0 && <SearchInput value={query} onChange={setQuery} label="Search this brand's products" placeholder="Name, variant, category, colour" />}
+        {products > 0 && <SearchInput value={query} onChange={setQuery} label="Search this brand's products" placeholder="Name, variant, category, colour" />}
       </div>
       {productRows.length ? (
         <section className="cts-card cts-table-card">
@@ -297,24 +290,24 @@ export function BrandPage({ ws, id }: { ws: Workspace; id: string }) {
                 </tr>
               </thead>
               <tbody>
-                {productPage.items.map((p) => (
+                {productRows.map((p) => (
                   <tr key={p.id} onClick={() => ws.go({ page: "product", id: p.id })}>
                     <th scope="row">
                       <span className="cts-row-inline">
-                        <Thumb imageId={p.data.imageId} label={p.data.name} size="sm" />
+                        <Thumb imageId={p.imageId} label={p.name} size="sm" />
                         <span>
                           <Link to={{ page: "product", id: p.id }} go={ws.go} onClick={(e) => e.stopPropagation()}>
-                            {p.data.name}
+                            {p.name}
                           </Link>
-                          {p.data.variant && <span className="cts-row-sub">{p.data.variant}</span>}
+                          {p.variant && <span className="cts-row-sub">{p.variant}</span>}
                         </span>
                       </span>
                     </th>
-                    <td>{p.data.category}</td>
-                    <td className="cts-hide-sm">{marketplaces[p.data.marketplace]}</td>
-                    <td className="num">{rupiah(p.data.price)}</td>
-                    <td className="num cts-hide-sm">{ws.state.looks.filter((l) => l.data.pieces.some((x) => x.productId === p.id)).length}</td>
-                    <td>{p.data.confirmed ? <Tag tone="ok">Checked</Tag> : <Tag tone="warn">To check</Tag>}</td>
+                    <td>{p.category}</td>
+                    <td className="cts-hide-sm">{marketplaces[p.marketplace]}</td>
+                    <td className="num">{rupiah(p.price)}</td>
+                    <td className="num cts-hide-sm">{p.looks}</td>
+                    <td>{p.confirmed ? <Tag tone="ok">Checked</Tag> : <Tag tone="warn">To check</Tag>}</td>
                   </tr>
                 ))}
               </tbody>

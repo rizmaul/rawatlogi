@@ -1,40 +1,43 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
-import { platformLabels, platforms, type Post, type RecordItem } from "../../../../shared/copytheirstyle/model";
-import { dateTime } from "../lib";
+import { useEffect, useState } from "react";
+import { platformLabels, platforms } from "../../../../shared/copytheirstyle/model";
+import type { Page, PostRow as PostRowData } from "../../../../shared/copytheirstyle/views";
+import { dateTime, qs } from "../lib";
+import { useDebounced, useView } from "../useView";
 import type { Workspace } from "../useWorkspace";
-import { matchesQuery, Pagination, SearchInput, usePaged } from "../components/Pager";
+import { Pagination, SearchInput, useServerPaged } from "../components/Pager";
 import { Empty, Link, PlatformBadge, StatusTag } from "../components/ui";
 import { Selectable, SelectionBar, SelectToggle, useSelection } from "../components/Selection";
 
-export function PostRow({ ws, post: p }: { ws: Workspace; post: RecordItem<Post> }) {
-  const subject = p.data.lookId ? ws.look(p.data.lookId)?.data.title : ws.product(p.data.productIds[0] ?? "")?.data.name;
+export function PostRow({ ws, post: p }: { ws: Workspace; post: PostRowData }) {
   return (
     <Link to={{ page: "post", id: p.id }} go={ws.go} className="cts-row">
-      <PlatformBadge platform={p.data.platform} />
+      <PlatformBadge platform={p.platform} />
       <span className="cts-grow">
-        <span className="cts-row-title">{p.data.title}</span>
-        <span className="cts-row-sub">{p.data.segments[0]}</span>
+        <span className="cts-row-title">{p.title}</span>
+        <span className="cts-row-sub">{p.firstSegment}</span>
       </span>
-      <span className="cts-row-meta cts-hide-sm">{subject ?? "Brand post"}</span>
-      <span className="cts-row-meta">{p.data.scheduledAt ? dateTime(p.data.scheduledAt) : "Not scheduled"}</span>
-      <StatusTag status={p.data.status} />
+      <span className="cts-row-meta cts-hide-sm">{p.subject || "Brand post"}</span>
+      <span className="cts-row-meta">{p.scheduledAt ? dateTime(p.scheduledAt) : "Not scheduled"}</span>
+      <StatusTag status={p.status} />
     </Link>
   );
 }
+
+const PAGE_SIZE = 15;
 
 export function StudioPage({ ws }: { ws: Workspace }) {
   const [platform, setPlatform] = useState("");
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
-  const posts = ws.state.posts.filter(
-    (p) =>
-      (!platform || p.data.platform === platform) &&
-      (!status || p.data.status === status) &&
-      matchesQuery(query, [p.data.title, ...p.data.segments, ws.look(p.data.lookId)?.data.title, ...p.data.productIds.map((id) => ws.product(id)?.data.name)]),
-  );
-  const paged = usePaged(posts, 15, `${platform}|${status}|${query}`);
-  const selection = useSelection(ws.state.posts.map((p) => p.id));
+  const q = useDebounced(query);
+  const [total, setTotal] = useState(0);
+  const paged = useServerPaged(total, PAGE_SIZE, `${platform}|${status}|${q}`);
+  const view = useView<Page<PostRowData>>(ws, "/tables/posts" + qs({ q, platform, status, page: paged.current, pageSize: PAGE_SIZE }));
+  const table = view.data;
+  useEffect(() => setTotal(table?.total ?? 0), [table?.total]);
+  const posts = table?.items ?? [];
+  const selection = useSelection();
   return (
     <>
       <div className="cts-page-head">
@@ -66,14 +69,16 @@ export function StudioPage({ ws }: { ws: Workspace }) {
           <option value="approved">Approved</option>
           <option value="published">Published</option>
         </select>
-        {ws.state.posts.length > 0 && <SelectToggle selection={selection} />}
+        {!!table?.all && <SelectToggle selection={selection} />}
       </div>
       <SelectionBar ws={ws} selection={selection} kind="post" shownIds={posts.map((p) => p.id)} />
-      {posts.length ? (
+      {!table ? (
+        <p className="cts-muted">{view.error ?? "Loading posts…"}</p>
+      ) : posts.length ? (
         <>
           <div className="cts-list">
-            {paged.items.map((p) => (
-              <Selectable key={p.id} selection={selection} id={p.id} label={p.data.title}>
+            {posts.map((p) => (
+              <Selectable key={p.id} selection={selection} id={p.id} label={p.title}>
                 <PostRow ws={ws} post={p} />
               </Selectable>
             ))}
@@ -82,8 +87,8 @@ export function StudioPage({ ws }: { ws: Workspace }) {
         </>
       ) : (
         <section className="cts-card">
-          <Empty title={ws.state.posts.length ? "No matching posts" : "No posts here"}>
-            {ws.state.posts.length ? "Try another search, platform or status." : "Ask your LLM to write drafts about a look or a product, or write a post yourself."}
+          <Empty title={table.all ? "No matching posts" : "No posts here"}>
+            {table.all ? "Try another search, platform or status." : "Ask your LLM to write drafts about a look or a product, or write a post yourself."}
           </Empty>
         </section>
       )}

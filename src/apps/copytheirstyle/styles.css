@@ -1507,3 +1507,65 @@ body {
 .cts-select-col {
   width: 36px;
 }
+
+/* Product picker (look pieces): search the catalogue on the server instead of listing it all. */
+.cts-picker-current {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--cts-line);
+  border-radius: 10px;
+  background: var(--cts-card);
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.cts-picker .cts-search {
+  max-width: none;
+  min-width: 0;
+}
+.cts-picker-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 4px;
+  border: 1px solid var(--cts-line);
+  border-radius: 10px;
+  background: var(--cts-card);
+  max-height: 280px;
+  overflow: auto;
+}
+.cts-picker-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.cts-picker-list button:hover,
+.cts-picker-list button:focus-visible {
+  background: var(--cts-line);
+}
+.cts-picker-empty {
+  padding: 8px;
+}
+/* While searching, the picker takes the whole row so results are readable. */
+.cts-grid2 > .cts-field:has(.cts-picker) {
+  grid-column: 1 / -1;
+}
+.cts-picker-list .cts-grow {
+  min-width: 0;
+}
+.cts-picker-list button > .cts-muted:last-child {
+  white-space: nowrap;
+}

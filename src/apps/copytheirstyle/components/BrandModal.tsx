@@ -17,12 +17,12 @@ export const blankBrand: Brand = {
   notes: "",
 };
 
-export function BrandModal({ ws, record, close }: { ws: Workspace; record?: RecordItem<Brand>; close: () => void }) {
+/** `products`: how many products link the brand (from the brand page), to explain why Delete is off. */
+export function BrandModal({ ws, record, products, close }: { ws: Workspace; record?: RecordItem<Brand>; products: number; close: () => void }) {
   const [data, setData] = useState<Brand>(record?.data ?? blankBrand);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
   const set = <K extends keyof Brand>(key: K, value: Brand[K]) => setData((d) => ({ ...d, [key]: value }));
-  const products = record ? ws.state.products.filter((p) => p.data.brandId === record.id).length : 0;
   async function submit(e: FormEvent) {
     e.preventDefault();
     const parsed = brandSchema.safeParse(data);

@@ -1,7 +1,9 @@
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { jakartaDay, platformLabels } from "../../../../shared/copytheirstyle/model";
+import type { CalendarPost } from "../../../../shared/copytheirstyle/views";
 import { time } from "../lib";
+import { useView } from "../useView";
 import type { Workspace } from "../useWorkspace";
 import { Link } from "../components/ui";
 
@@ -17,12 +19,13 @@ export function CalendarPage({ ws }: { ws: Workspace }) {
     const d = i - offset + 1;
     return d >= 1 && d <= days ? `${month}-${String(d).padStart(2, "0")}` : "";
   });
-  const byDay = new Map<string, typeof ws.state.posts>();
-  for (const p of ws.state.posts)
-    if (p.data.scheduledAt) {
-      const day = jakartaDay(p.data.scheduledAt);
-      byDay.set(day, [...(byDay.get(day) ?? []), p].sort((a, b) => a.data.scheduledAt!.localeCompare(b.data.scheduledAt!)));
-    }
+  // Only this month's scheduled posts, already in time order.
+  const view = useView<{ month: string; posts: CalendarPost[] }>(ws, "/calendar?month=" + month);
+  const byDay = new Map<string, CalendarPost[]>();
+  for (const p of view.loading ? [] : (view.data?.posts ?? [])) {
+    const day = jakartaDay(p.scheduledAt);
+    byDay.set(day, [...(byDay.get(day) ?? []), p]);
+  }
   const shift = (by: number) => {
     const d = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + by, 1));
     setMonth(d.toISOString().slice(0, 7));
@@ -64,8 +67,8 @@ export function CalendarPage({ ws }: { ws: Workspace }) {
                   </Link>
                 </div>
                 {(byDay.get(day) ?? []).map((p) => (
-                  <Link key={p.id} to={{ page: "post", id: p.id }} go={ws.go} className={"cts-cal-post " + p.data.platform + " " + p.data.status}>
-                    <span>{time(p.data.scheduledAt!)}</span> {platformLabels[p.data.platform]} · {p.data.title}
+                  <Link key={p.id} to={{ page: "post", id: p.id }} go={ws.go} className={"cts-cal-post " + p.platform + " " + p.status}>
+                    <span>{time(p.scheduledAt)}</span> {platformLabels[p.platform]} · {p.title}
                   </Link>
                 ))}
               </>

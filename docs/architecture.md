@@ -42,3 +42,27 @@ Main routes are `/`, `/products`, `/products/:id`, `/research`, `/studio`, `/cal
 The visual shell is shared React navigation with distinct URLs, direct reload support, browser Back/Forward, and real links for native new-tab/copy behavior. Unknown routes and missing products have not-found views. Backend assets and Vite provide the route fallback.
 
 See [API/session guide](api-sessions.md) for endpoint contracts, provider compatibility, research boundaries, and worker behavior. Production dashboard and API routes are public. Local mode remains limited to loopback hosts, and MCP requires its bearer token in both modes.
+
+## Dashboard read endpoints
+
+The Copy Their Style dashboard never loads the whole workspace in one response. Each page calls the endpoint for its kind, so one request stays small and cheap in Worker CPU on the free Cloudflare plan (all paths under `/api/copytheirstyle`):
+
+- **Tables** `GET /tables/<kind>?q=&page=&pageSize=&…filters`: one page of lean rows, `{ items, total, page, pageSize, all }`. Search words, filters, counts and `LIMIT/OFFSET` run in D1 SQL (`json_extract`), and only the rows of the page are parsed in the Worker. `pageSize` is at most 50.
+- **Details** `GET /details/<kind>/:id`: one full record plus the records it links to.
+- **Summary** `GET /summary?from=`: counts and the next scheduled posts, for the overview, the navigation badge and the app picker.
+- **Calendar** `GET /calendar?month=YYYY-MM`: the posts scheduled in that WIB month.
+
+`GET /state` still returns everything, for the MCP server only. Rawatlogi's dashboard still loads its whole `/api/rawatlogi/state`.
+
+Code: `worker/copytheirstyle/views.ts`, types in `shared/copytheirstyle/views.ts`.
+
+| Page | Endpoint |
+| --- | --- |
+| Products | `tables/products` with `q, category, brand` (ID or `none`), `tagged` (`yes`/`no`/`flagged`), `role, aesthetic, occasion, colorFamily, season, formalityMin, formalityMax` |
+| Brands | `tables/brands` with `q, origin`; a brand page lists its products with `tables/products?brand=<id>` |
+| Looks / Writing | `tables/looks` with `q`; `tables/posts` with `q, platform, status` |
+| Product, brand, look, post pages | `details/products/:id`, `details/brands/:id`, `details/looks/:id`, `details/posts/:id`; a new post starts from `details/posts/new?look=&product=` |
+| Look piece picker | `options/products?q=&limit=` (at most 20 matches) |
+| Product card drawing | `product-cards/missing?limit=&exclude=`: products with a photo and no card, a few at a time |
+
+The brand list (`GET /brands`) is small and stays loaded for names and dropdowns. The client hook `useView(ws, path)` (`src/apps/copytheirstyle/useView.ts`) loads a page's endpoint and reloads it after every change.
